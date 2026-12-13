@@ -1,0 +1,2176 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0e7c6b">
+<title>فورما</title>
+<!--
+  تطبيق واحد أوفلاين بالكامل: مصاريف + چيم + مياه.
+  كل حاجة جوه الملف ده: مفيش أي CDN، ولا خط خارجي، ولا أي طلب شبكة.
+  البيانات: localStorage للمصاريف والخطة والتمارين، و IndexedDB للتسجيلات الصوتية.
+  البنية: 01-head (الستايل) + 02-body (الشكل) + 03-app (المنطق) متجمّعين في ملف واحد.
+-->
+<style>
+*,*::before,*::after{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{
+  --bg:#f4f6f8; --card:#ffffff; --ink:#111827; --muted:#6b7280; --line:#e5e8ed;
+  --accent:#0e7c6b; --accent-soft:#dcf1ec; --accent-ink:#0a5b4f;
+  --danger:#b42318; --danger-soft:#fdecea;
+  --r:16px; --shadow:0 1px 2px rgba(16,24,40,.05),0 1px 3px rgba(16,24,40,.06);
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --bg:#0e1116; --card:#161b22; --ink:#e6e8ec; --muted:#98a1ad; --line:#242b35;
+    --accent:#37c2ab; --accent-soft:#12302a; --accent-ink:#8ee8da;
+    --danger:#ff7b72; --danger-soft:#2a1615; --shadow:none;
+  }
+}
+html,body{margin:0;padding:0}
+body{
+  background:var(--bg); color:var(--ink);
+  font-family:system-ui,-apple-system,"Segoe UI",Tahoma,"Noto Naskh Arabic","Noto Sans Arabic",Arial,sans-serif;
+  font-size:16px; line-height:1.55;
+  padding-bottom:calc(80px + env(safe-area-inset-bottom));
+  -webkit-text-size-adjust:100%;
+}
+h1,h2,h3,p{margin:0}
+button{font-family:inherit;cursor:pointer}
+input,select,textarea{font-family:inherit}
+.wrap{max-width:620px;margin:0 auto;padding:0 14px}
+
+/* ---------- app bar ---------- */
+.appbar{
+  position:sticky; top:0; z-index:20;
+  background:var(--card); border-bottom:1px solid var(--line);
+  padding:calc(12px + env(safe-area-inset-top)) 0 12px;
+}
+.appbar .wrap{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.appbar h1{font-size:18px;font-weight:700;letter-spacing:-.2px}
+.appbar .sub{font-size:12.5px;color:var(--muted);margin-top:1px}
+.pill{
+  font-size:12px;font-weight:600;color:var(--accent-ink);background:var(--accent-soft);
+  padding:5px 10px;border-radius:999px;white-space:nowrap;
+}
+
+/* ---------- views ---------- */
+.view{display:none;padding-top:14px}
+.view.on{display:block}
+.card{
+  background:var(--card); border:1px solid var(--line); border-radius:var(--r);
+  padding:14px; margin-bottom:12px; box-shadow:var(--shadow);
+}
+.card-title{font-size:14px;font-weight:700;margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.card-title .hint{font-size:11.5px;font-weight:500;color:var(--muted)}
+.muted{color:var(--muted)}
+.small{font-size:12.5px}
+.center{text-align:center}
+
+/* ---------- summary ---------- */
+.summary{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.sum-box{
+  background:var(--card);border:1px solid var(--line);border-radius:var(--r);
+  padding:12px 14px;box-shadow:var(--shadow)
+}
+.sum-box span{display:block;font-size:12px;color:var(--muted);margin-bottom:2px}
+.sum-box strong{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.5px}
+.sum-box strong em{font-style:normal;font-size:12px;font-weight:600;color:var(--muted);margin-inline-start:3px}
+
+/* ---------- form ---------- */
+.lbl{display:block;font-size:12.5px;color:var(--muted);margin:10px 0 6px}
+.lbl:first-child{margin-top:0}
+.inp{
+  width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:12px;
+  background:var(--bg);color:var(--ink);font-size:16px;outline:none;
+}
+.inp:focus{border-color:var(--accent)}
+.amount-row{display:flex;align-items:center;gap:8px}
+.amount-row .inp{font-size:24px;font-weight:700;padding:10px 12px;font-variant-numeric:tabular-nums}
+.amount-row .cur{font-size:14px;color:var(--muted);font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:7px;margin:10px 0}
+.chip{
+  border:1px solid var(--line);background:transparent;color:var(--ink);
+  border-radius:999px;padding:7px 12px;font-size:13px;font-weight:500;line-height:1.2;
+}
+.chip.on{background:var(--accent-soft);border-color:transparent;color:var(--accent-ink);font-weight:700}
+.chip.mini{padding:5px 10px;font-size:12px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  background:var(--accent);color:#fff;border:0;border-radius:12px;
+  padding:11px 16px;font-size:15px;font-weight:700;
+}
+.btn:active{transform:translateY(1px)}
+.btn.block{width:100%;margin-top:12px}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line);font-weight:600}
+.btn.soft{background:var(--accent-soft);color:var(--accent-ink);border:0;font-weight:700}
+.btn.danger{background:transparent;color:var(--danger);border:1px solid var(--line);font-weight:600}
+.btn.sm{padding:7px 11px;font-size:13px;border-radius:10px}
+.btn:disabled{opacity:.45}
+
+/* ---------- voice ---------- */
+.voice{
+  display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+  border:1px dashed var(--line);border-radius:12px;padding:10px;margin-top:10px;
+}
+.rec-btn{
+  display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);
+  background:var(--bg);color:var(--ink);border-radius:999px;padding:8px 13px;font-size:13.5px;font-weight:600;
+}
+.rec-btn.rec{background:var(--danger-soft);border-color:transparent;color:var(--danger)}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--danger);display:inline-block}
+.rec-btn.rec .dot{animation:pulse 1s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.25}}
+.voice-state{font-size:12.5px;color:var(--muted);flex:1;min-width:110px}
+.voice audio{width:100%;margin-top:8px}
+
+/* ---------- lists ---------- */
+.day-group{margin-bottom:14px}
+.day-head{display:flex;align-items:baseline;justify-content:space-between;padding:0 4px 6px;gap:8px}
+.day-head b{font-size:13px;font-weight:700}
+.day-head span{font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.exp{
+  display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);
+  border-radius:13px;padding:10px 12px;margin-bottom:7px;box-shadow:var(--shadow)
+}
+.exp .meta{flex:1;min-width:0}
+.exp .t1{font-size:14px;font-weight:600;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.exp .t2{font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.exp .amt{font-size:15px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tag{font-size:11px;font-weight:700;color:var(--accent-ink);background:var(--accent-soft);padding:2px 7px;border-radius:6px}
+.icon-btn{
+  border:1px solid var(--line);background:var(--bg);color:var(--ink);
+  width:34px;height:34px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;
+}
+.icon-btn svg{width:17px;height:17px}
+.icon-btn.danger{color:var(--danger)}
+.empty{text-align:center;color:var(--muted);font-size:13.5px;padding:22px 10px;border:1px dashed var(--line);border-radius:14px}
+
+.month-nav{display:flex;align-items:center;justify-content:space-between;margin:4px 0 10px;gap:8px}
+.month-nav b{font-size:14px}
+
+/* ---------- gym ---------- */
+.stepper{display:inline-flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:12px;padding:4px 6px}
+.stepper button{width:30px;height:30px;border:0;background:var(--bg);border-radius:9px;font-size:18px;font-weight:700;color:var(--ink);line-height:1}
+.stepper b{font-size:15px;min-width:64px;text-align:center;font-variant-numeric:tabular-nums}
+.wd{display:flex;flex-wrap:wrap;gap:7px;margin-top:8px}
+.day-row{border-top:1px solid var(--line);padding-top:10px;margin-top:10px}
+.day-row:first-of-type{border-top:0;padding-top:0;margin-top:0}
+.day-row .dn{font-size:13px;font-weight:700;margin-bottom:7px}
+details.grp{border:1px solid var(--line);border-radius:13px;padding:0 12px;margin-bottom:8px;background:var(--card)}
+details.grp summary{
+  list-style:none;display:flex;align-items:center;justify-content:space-between;gap:8px;
+  padding:11px 0;font-size:14px;font-weight:600;cursor:pointer
+}
+details.grp summary::-webkit-details-marker{display:none}
+details.grp summary .cnt{font-size:11.5px;color:var(--muted);font-weight:600}
+details.grp summary .cnt b{color:var(--accent-ink)}
+.ex-list{padding:0 0 10px}
+.ex-item{display:flex;align-items:center;gap:9px;padding:7px 0;font-size:13.5px}
+.ex-item input{width:19px;height:19px;accent-color:var(--accent);flex:0 0 auto}
+
+/* ---------- workout ---------- */
+.timer-card{
+  background:var(--accent);color:#fff;border-radius:var(--r);padding:16px;margin-bottom:12px;
+  display:flex;align-items:center;justify-content:space-between;gap:10px
+}
+.timer-card .t{font-size:34px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-1px;line-height:1}
+.timer-card .l{font-size:12px;opacity:.85;margin-bottom:3px}
+.timer-card .btn{background:rgba(255,255,255,.18);color:#fff}
+.ws-ex{border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px;background:var(--card)}
+.ws-ex .h{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:9px}
+.ws-ex .h b{font-size:14px}
+.set-row{display:grid;grid-template-columns:46px 1fr 1fr;gap:8px;align-items:center;margin-bottom:7px}
+.set-row .n{font-size:12px;color:var(--muted);font-weight:600}
+.set-row .inp{padding:9px 10px;font-size:15px;text-align:center;font-variant-numeric:tabular-nums}
+.set-head{display:grid;grid-template-columns:46px 1fr 1fr;gap:8px;font-size:11px;color:var(--muted);margin-bottom:5px}
+.set-head div{text-align:center}
+.set-head div:first-child{text-align:start}
+.ws-tools{display:flex;gap:7px;margin-top:4px}
+.sess{background:var(--card);border:1px solid var(--line);border-radius:13px;padding:11px 12px;margin-bottom:8px;box-shadow:var(--shadow)}
+.sess .h{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.sess .h b{font-size:13.5px}
+.sess .h span{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.sess .d{font-size:12px;color:var(--muted);margin-top:3px}
+.sess details{margin-top:6px}
+.sess summary{font-size:12px;color:var(--accent-ink);cursor:pointer;font-weight:600}
+
+/* ---------- water ---------- */
+.cups{display:flex;flex-wrap:wrap;gap:9px;justify-content:center;margin:6px 0 4px}
+.cup{
+  width:42px;height:52px;border-radius:9px 9px 14px 14px;border:1.5px solid var(--line);
+  background:var(--bg);position:relative;overflow:hidden;padding:0
+}
+.cup.on{border-color:var(--accent)}
+.cup.on::after{content:"";position:absolute;inset:auto 0 0 0;height:88%;background:var(--accent);opacity:.85;border-radius:6px 6px 12px 12px}
+.wbar{display:flex;align-items:flex-end;gap:6px;height:64px;margin-top:10px}
+.wbar div{flex:1;display:flex;flex-direction:column;align-items:center;gap:5px;justify-content:flex-end}
+.wbar i{display:block;width:100%;background:var(--accent-soft);border-radius:5px;min-height:3px}
+.wbar i.on{background:var(--accent)}
+.wbar small{font-size:10px;color:var(--muted)}
+.switch{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid var(--line)}
+.switch:first-of-type{border-top:0}
+.switch .s-t{font-size:13.5px;font-weight:600}
+.switch .s-d{font-size:11.5px;color:var(--muted);margin-top:1px}
+.tgl{width:48px;height:28px;border-radius:999px;border:1px solid var(--line);background:var(--bg);position:relative;flex:0 0 auto;padding:0}
+.tgl::after{content:"";position:absolute;top:3px;right:3px;width:20px;height:20px;border-radius:50%;background:var(--muted);transition:.15s}
+.tgl.on{background:var(--accent);border-color:var(--accent)}
+.tgl.on::after{background:#fff;right:23px}
+
+/* ---------- tabs ---------- */
+.tabs{
+  position:fixed;inset-inline:0;bottom:0;z-index:30;
+  background:var(--card);border-top:1px solid var(--line);
+  padding:6px 0 calc(6px + env(safe-area-inset-bottom));
+  display:flex;justify-content:space-around;
+}
+.tab{
+  flex:1;border:0;background:transparent;color:var(--muted);
+  display:flex;flex-direction:column;align-items:center;gap:2px;padding:5px 2px;font-size:11px;font-weight:600;
+}
+.tab svg{width:23px;height:23px}
+.tab.on{color:var(--accent-ink)}
+.tab .badge{position:absolute;transform:translate(14px,-8px);background:var(--accent);color:#fff;font-size:9px;padding:1px 5px;border-radius:999px}
+
+
+/* ---------- food / metrics ---------- */
+.kcal-row{display:flex;justify-content:space-between;align-items:flex-end;gap:10px}
+.kcal-row b{font-size:30px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-1px;line-height:1.1}
+.kcal-row span{font-size:12px;color:var(--muted);display:block}
+.kcal-left{text-align:end}
+.macro{margin-top:10px}
+.macro .mt{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-bottom:4px}
+.macro .mb{height:8px;border-radius:999px;background:var(--bg);border:1px solid var(--line);overflow:hidden}
+.macro .mb i{display:block;height:100%;background:var(--accent);border-radius:999px;min-width:0}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px}
+.inp.mini{padding:9px 8px;font-size:15px;text-align:center;font-variant-numeric:tabular-nums}
+.metric{display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-top:1px solid var(--line);font-size:13.5px}
+.metric:first-child{border-top:0}
+.metric b{font-variant-numeric:tabular-nums}
+.chart{display:flex;align-items:flex-end;gap:6px;height:82px;margin-top:10px}
+.chart .c{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px;height:100%}
+.chart .c i{display:block;width:100%;background:var(--accent-soft);border-radius:5px;min-height:3px}
+.chart .c i.on{background:var(--accent)}
+.chart .c small{font-size:10px;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+.inline-form{display:flex;gap:8px;align-items:flex-end;margin-top:8px}
+.inline-form .inp{flex:1}
+
+
+/* ---------- exercise demo + voice ---------- */
+.ex-nm{flex:1;font-size:13.5px}
+.ex-demo{
+  border:1px solid var(--line);background:var(--bg);color:var(--accent-ink);
+  font-size:11.5px;font-weight:700;border-radius:8px;padding:4px 8px;white-space:nowrap
+}
+#demoModal{position:fixed;inset:0;z-index:80;display:none;background:rgba(8,12,16,.62);padding:12px}
+#demoModal.on{display:flex;align-items:center;justify-content:center}
+#demoModal .sheet{background:var(--card);border-radius:18px;width:100%;max-width:540px;max-height:90vh;overflow:auto;padding:14px}
+.demo-frame{position:relative;margin:10px 0}
+.demo-frame img{width:100%;border-radius:14px;border:1px solid var(--line);display:block;background:var(--bg);aspect-ratio:850/567;object-fit:cover}
+.demo-badge{position:absolute;bottom:8px;inset-inline-start:8px;background:rgba(8,12,16,.72);color:#fff;
+  font-size:11px;font-weight:700;padding:4px 9px;border-radius:999px}
+.demo-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+.cue{background:var(--accent-soft);color:var(--accent-ink);border-radius:12px;padding:10px 12px;font-size:13px;font-weight:600;line-height:1.5}
+.vrow{display:grid;grid-template-columns:84px 1fr 104px 30px;gap:6px;align-items:center;margin-bottom:7px}
+.vrow .inp{padding:8px 9px;font-size:14px}
+.vrow select.inp{padding:8px 4px}
+.vrow .icon-btn{width:28px;height:28px;border-radius:8px}
+.vrow .icon-btn svg{width:14px;height:14px}
+.mic-btn{background:var(--accent-soft);color:var(--accent-ink);border:0;border-radius:12px;padding:12px;width:100%;
+  font-size:15px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:10px}
+.mic-btn.rec{background:var(--danger-soft);color:var(--danger)}
+.mic-btn svg{width:19px;height:19px}
+/* ---------- toast ---------- */
+#toast{
+  position:fixed;bottom:calc(88px + env(safe-area-inset-bottom));inset-inline:14px;z-index:60;
+  display:flex;justify-content:center;pointer-events:none;
+}
+#toast div{
+  background:#111827;color:#fff;font-size:13.5px;font-weight:600;
+  padding:10px 16px;border-radius:12px;max-width:520px;box-shadow:0 8px 24px rgba(0,0,0,.22);
+  opacity:0;transform:translateY(8px);transition:.2s
+}
+#toast.on div{opacity:1;transform:none}
+#toast.water div{background:var(--accent)}
+</style>
+</head>
+<body>
+<header class="appbar">
+  <div class="wrap">
+    <div>
+      <h1>فورما</h1>
+      <div class="sub" id="todayLine">—</div>
+    </div>
+    <div class="pill" id="topPill">أوفلاين</div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <!-- ============ المصاريف ============ -->
+  <section class="view on" id="v-exp">
+    <div class="summary">
+      <div class="sum-box"><span>مصروف النهارده</span><strong id="sumToday">0<em>ج.م</em></strong></div>
+      <div class="sum-box"><span id="sumMonthLabel">مصروف الشهر</span><strong id="sumMonth">0<em>ج.م</em></strong></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">مصروف جديد</div>
+      <button class="mic-btn" id="voiceExpBtn" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg>
+        <span id="voiceExpBtnLabel">احكي مصاريفك بالميك</span>
+      </button>
+      <div class="small muted" id="voiceHint" style="margin:-2px 0 10px">قول: «اكلت بخمسين والمواصلات عشرين» وأنا أقسمهم لوحدي.</div>
+      <label class="lbl" for="exAmount">المبلغ</label>
+      <div class="amount-row">
+        <input id="exAmount" class="inp" type="text" inputmode="decimal" autocomplete="off" placeholder="0">
+        <span class="cur">ج.م</span>
+      </div>
+      <div class="chips" id="exCats"></div>
+      <div class="row2">
+        <div><label class="lbl" for="exDate">التاريخ</label><input id="exDate" class="inp" type="date"></div>
+        <div><label class="lbl" for="exNote">ملاحظة</label><input id="exNote" class="inp" type="text" autocomplete="off" placeholder="اختياري"></div>
+      </div>
+      <div class="voice">
+        <button class="rec-btn" id="recBtn" type="button"><span class="dot" id="recDot"></span><span id="recLabel">تسجيل صوتي</span></button>
+        <span class="voice-state" id="voiceState">سجّل كلامك عن المصروف</span>
+        <button class="btn sm ghost" id="pickAudioBtn" type="button">ملف صوتي</button>
+        <input type="file" id="audioFile" accept="audio/*" hidden>
+        <audio id="voicePreview" controls hidden></audio>
+      </div>
+      <button class="btn block" id="exAdd" type="button">أضف المصروف</button>
+    </div>
+
+    <div id="voiceReview"></div>
+
+    <div class="month-nav">
+      <button class="icon-btn" id="mPrev" type="button" aria-label="الشهر السابق">›</button>
+      <b id="monthTitle">—</b>
+      <button class="icon-btn" id="mNext" type="button" aria-label="الشهر اللي بعده">‹</button>
+    </div>
+    <div id="exList"></div>
+  </section>
+
+  <!-- ============ الأكل ============ -->
+  <section class="view" id="v-food">
+    <div class="card">
+      <div class="card-title">سعرات اليوم <span class="hint" id="foodDayLbl">—</span></div>
+      <div class="kcal-row">
+        <div><b id="foodKcal">0</b><span>سعرة اتاكلت</span></div>
+        <div class="kcal-left"><b id="foodLeft" style="font-size:20px;color:var(--muted)">0</b><span>فاضل من الهدف</span></div>
+      </div>
+      <div id="foodMacros"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">وجبة جديدة</div>
+      <input id="foodName" class="inp" type="text" autocomplete="off" placeholder="اسم الأكل (مثال: فراخ ورز)">
+      <div class="grid4">
+        <div><label class="lbl">سعرات</label><input id="foodCal" class="inp mini" inputmode="numeric" placeholder="0"></div>
+        <div><label class="lbl">بروتين</label><input id="foodP" class="inp mini" inputmode="decimal" placeholder="0"></div>
+        <div><label class="lbl">كارب</label><input id="foodC" class="inp mini" inputmode="decimal" placeholder="0"></div>
+        <div><label class="lbl">دهون</label><input id="foodF" class="inp mini" inputmode="decimal" placeholder="0"></div>
+      </div>
+      <button class="btn block" id="foodAdd" type="button">أضف الوجبة</button>
+    </div>
+
+    <div class="month-nav">
+      <button class="icon-btn" id="fdPrev" type="button" aria-label="اليوم السابق">›</button>
+      <b id="foodDayTitle">—</b>
+      <button class="icon-btn" id="fdNext" type="button" aria-label="اليوم اللي بعده">‹</button>
+    </div>
+    <div id="foodList"></div>
+
+    <div class="card">
+      <div class="card-title">هدفي اليومي</div>
+      <div class="grid4">
+        <div><label class="lbl">سعرات</label><input class="inp mini" id="goalCal" inputmode="numeric"></div>
+        <div><label class="lbl">بروتين</label><input class="inp mini" id="goalP" inputmode="numeric"></div>
+        <div><label class="lbl">كارب</label><input class="inp mini" id="goalC" inputmode="numeric"></div>
+        <div><label class="lbl">دهون</label><input class="inp mini" id="goalF" inputmode="numeric"></div>
+      </div>
+      <p class="small muted" style="margin-top:8px">القيم بالجرام، والسعرات بالكالوري. بيتحفظوا لوحدهم.</p>
+    </div>
+  </section>
+
+  <!-- ============ الچيم (التمرين + الخطة) ============ -->
+  <section class="view" id="v-work">
+    <div id="workTop"></div>
+    <div id="workBody"></div>
+    <div class="card" id="histCard">
+      <div class="card-title">آخر التمارين</div>
+      <div id="histList"></div>
+    </div>
+  </section>
+
+  <section class="view" id="v-gym">
+    <div class="card">
+      <div class="card-title">أيام التمرين في الأسبوع</div>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+        <div class="stepper">
+          <button id="daysMinus" type="button" aria-label="أقل">−</button>
+          <b id="daysVal">3 أيام</b>
+          <button id="daysPlus" type="button" aria-label="أكتر">+</button>
+        </div>
+        <span class="small muted" id="daysHint"></span>
+      </div>
+      <div class="wd" id="wdChips"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">أنظمة جاهزة <span class="hint">تضبط التقسيم لوحدها</span></div>
+      <div class="chips" id="tplChips"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">تقسيم الأسبوع <span class="hint">اختار العضلات لكل يوم</span></div>
+      <div id="splitBox"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">تماريني <span class="hint">علّم على اللي بتعمله</span></div>
+      <div id="exPick"></div>
+    </div>
+  </section>
+
+  <!-- ============ المياه ============ -->
+  <section class="view" id="v-water">
+    <div class="card">
+      <div class="card-title">مياه النهارده <span class="hint" id="waterDate"></span></div>
+      <div class="cups" id="cups"></div>
+      <div class="center small muted" id="waterLine" style="margin-top:10px">—</div>
+      <div style="display:flex;gap:8px;margin-top:12px">
+        <button class="btn" id="cupAdd" type="button" style="flex:1">+ كوب</button>
+        <button class="btn ghost" id="cupUndo" type="button">− كوب</button>
+      </div>
+      <div class="wbar" id="wbar"></div>
+      <div class="center small muted" style="margin-top:6px">آخر 7 أيام</div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">هدف المياه</div>
+      <div class="stepper">
+        <button id="goalMinus" type="button" aria-label="أقل">−</button>
+        <b id="goalVal">8 أكواب</b>
+        <button id="goalPlus" type="button" aria-label="أكتر">+</button>
+      </div>
+      <p class="small muted" style="margin-top:8px">الكوب = 250 مل تقريبًا.</p>
+    </div>
+
+    <div class="card">
+      <div class="card-title">تذكير المياه</div>
+      <div class="switch">
+        <div>
+          <div class="s-t">التنبيه شغال</div>
+          <div class="s-d" id="remHint">—</div>
+        </div>
+        <button class="tgl" id="remTgl" type="button" aria-label="تشغيل التنبيه"></button>
+      </div>
+      <label class="lbl">كل قد إيه؟</label>
+      <div class="chips" id="remEvery"></div>
+      <div class="row2">
+        <div><label class="lbl" for="remFrom">من الساعة</label><input class="inp" id="remFrom" type="number" min="0" max="23" step="1" inputmode="numeric"></div>
+        <div><label class="lbl" for="remTo">لـ الساعة</label><input class="inp" id="remTo" type="number" min="1" max="24" step="1" inputmode="numeric"></div>
+      </div>
+      <button class="btn ghost block" id="notifBtn" type="button">تشغيل إشعارات النظام</button>
+      <p class="small muted" style="margin-top:8px">التنبيه بيشتغل والتطبيق مفتوح، حتى لو في تاب تاني. لو قفلت التطبيق خالص مش هيوصلك تنبيه، وده قيد المتصفح مش التطبيق.</p>
+    </div>
+  </section>
+
+  <!-- ============ متابعة ============ -->
+  <section class="view" id="v-more">
+    <div class="card">
+      <div class="card-title">النوم <span class="hint">نوم الليلة اللي فاتت</span></div>
+      <div class="inline-form">
+        <input id="sleepIn" class="inp" inputmode="decimal" placeholder="مثال 7.5" aria-label="ساعات النوم">
+        <button class="btn" id="sleepSave" type="button">سجّل</button>
+      </div>
+      <div class="chart" id="sleepChart"></div>
+      <div class="center small muted" id="sleepLine" style="margin-top:6px">—</div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">الخطوات</div>
+      <div class="inline-form">
+        <input id="stepsIn" class="inp" inputmode="numeric" placeholder="مثال 6000" aria-label="عدد الخطوات">
+        <button class="btn" id="stepsSave" type="button">سجّل</button>
+      </div>
+      <div class="chart" id="stepsChart"></div>
+      <div class="center small muted" id="stepsLine" style="margin-top:6px">—</div>
+      <p class="small muted" style="margin-top:8px">الخطوات بتتكتب بإيدك، التطبيق مش بيقراها من التليفون لوحده.</p>
+    </div>
+
+    <div class="card">
+      <div class="card-title">الوزن</div>
+      <div class="inline-form">
+        <input id="weightIn" class="inp" inputmode="decimal" placeholder="مثال 72.5" aria-label="الوزن بالكيلو">
+        <button class="btn" id="weightSave" type="button">سجّل</button>
+      </div>
+      <div class="chart" id="weightChart"></div>
+      <div class="center small muted" id="weightLine" style="margin-top:6px">—</div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">التقدم</div>
+      <div id="progBox"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">نسخة احتياطية</div>
+      <p class="small muted">البيانات كلها على الجهاز. نزّل نسخة كل فترة، خصوصًا قبل ما تمسح بيانات المتصفح أو تغيّر الموبايل.</p>
+      <div style="display:flex;gap:8px;margin-top:10px">
+        <button class="btn ghost" id="expBtn" type="button" style="flex:1">تنزيل نسخة</button>
+        <button class="btn ghost" id="impBtn" type="button" style="flex:1">استرجاع نسخة</button>
+        <input type="file" id="impFile" accept="application/json,.json" hidden>
+      </div>
+      <p class="small muted" style="margin-top:10px" id="storeInfo">—</p>
+    </div>
+  </section>
+
+</main>
+
+<nav class="tabs">
+  <button class="tab on" data-tab="exp" type="button">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><circle cx="12" cy="12" r="2.6"/><path d="M6 10v4M18 10v4"/></svg>
+    <span>المصاريف</span>
+  </button>
+  <button class="tab" data-tab="food" type="button">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3v8a2.5 2.5 0 0 0 5 0V3M8.5 11v10M17 3c-1.6 1.2-2.4 3-2.4 5.2 0 1.8.8 2.9 2.4 3.3V21"/></svg>
+    <span>الأكل</span>
+  </button>
+  <button class="tab" data-tab="gym" type="button">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6M7 7v10M17 7v10M20 9v6M7 12h10"/></svg>
+    <span>الچيم</span>
+  </button>
+  <button class="tab" data-tab="water" type="button">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.2s6 6.4 6 10.4a6 6 0 0 1-12 0C6 9.6 12 3.2 12 3.2z"/></svg>
+    <span>المياه</span>
+  </button>
+  <button class="tab" data-tab="more" type="button">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18V9M9.3 18V5M14.7 18v-6M20 18v-9"/></svg>
+    <span>متابعة</span>
+  </button>
+</nav>
+
+<div id="demoModal">
+  <div class="sheet">
+    <div class="card-title" style="margin-bottom:2px"><span id="demoTitle">—</span><span class="hint" id="demoGroup"></span></div>
+    <div class="demo-frame">
+      <img id="demoImg" alt="حركة التمرين">
+      <span class="demo-badge" id="demoFrameLbl">وضع البداية</span>
+    </div>
+    <div class="demo-meta">
+      <span class="tag" id="demoMuscle"></span>
+      <button class="ex-demo" id="demoPlay" type="button">إيقاف الحركة</button>
+    </div>
+    <div class="cue" id="demoCue"></div>
+    <button class="btn ghost block" id="demoClose" type="button">قفل</button>
+  </div>
+</div>
+
+<div id="toast"><div></div></div>
+<script>
+/* ============================================================
+   مصاريفي والچيم — منطق التطبيق
+   كل حاجة محلية: localStorage + IndexedDB. مفيش أي طلب شبكة.
+   ============================================================ */
+(function () {
+  'use strict';
+
+  /* ---------------- helpers ---------------- */
+  function $(s, r) { return (r || document).querySelector(s); }
+  function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
+  function pad(n) { return n < 10 ? '0' + n : '' + n; }
+  function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+  function todayStr(d) { d = d || new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  var ARD = '٠١٢٣٤٥٦٧٨٩', FAD = '۰۱۲۳۴۵۶۷۸۹';
+  function parseNum(v) {
+    if (v == null) return 0;
+    var s = String(v), o = '';
+    for (var i = 0; i < s.length; i++) {
+      var c = s.charAt(i), a = ARD.indexOf(c), f = FAD.indexOf(c);
+      o += a >= 0 ? a : (f >= 0 ? f : c);
+    }
+    o = o.replace(/[,\u066B]/g, '.').replace(/[^\d.\-]/g, '');
+    var n = parseFloat(o);
+    return isFinite(n) ? n : 0;
+  }
+  function money(n) {
+    var v = Math.round((n || 0) * 100) / 100;
+    var s = (v % 1 === 0) ? String(v) : v.toFixed(2);
+    var p = s.split('.');
+    p[0] = p[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    return p.join('.');
+  }
+  function dur(s) {
+    s = Math.max(0, Math.round(s || 0));
+    var h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60;
+    return h ? h + ':' + pad(m) + ':' + pad(x) : pad(m) + ':' + pad(x);
+  }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  var MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+  var DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+  function dateLabel(ds) {
+    var p = ds.split('-'), d = new Date(+p[0], +p[1] - 1, +p[2]);
+    var lbl = DAYS[d.getDay()] + ' ' + d.getDate() + ' ' + MONTHS[d.getMonth()];
+    var t = todayStr();
+    if (ds === t) return 'النهارده · ' + lbl;
+    var y = new Date(); y.setDate(y.getDate() - 1);
+    if (ds === todayStr(y)) return 'امبارح · ' + lbl;
+    return lbl;
+  }
+  function monthLabel(ym) { var p = ym.split('-'); return MONTHS[+p[1] - 1] + ' ' + p[0]; }
+  function timeLabel(ts) { var d = new Date(ts); return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+  var PLAY_SVG = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg>';
+  var PAUSE_SVG = '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="7" y="5" width="3.6" height="14" rx="1"/><rect x="13.4" y="5" width="3.6" height="14" rx="1"/></svg>';
+  var TRASH_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M9 7V5h6v2M6.5 7l1 12.5h9L17 7"/></svg>';
+
+  /* ---------------- state ---------------- */
+  var KEY = 'masareef_v1';
+  function defaults() {
+    return {
+      v: 1,
+      expenses: [],
+      cats: ['أكل', 'مواصلات', 'مشتريات', 'فواتير', 'ترفيه', 'صحة', 'أخرى'],
+      gym: { days: 3, weekdays: [6, 1, 3], split: {}, selected: {} },
+      sessions: [],
+      active: null,
+      water: { goal: 8, log: {}, on: true, every: 60, from: 8, to: 22, last: 0 },
+      month: todayStr().slice(0, 7)
+    };
+  }
+  var S = load();
+  function load() {
+    var d = defaults();
+    try {
+      var raw = localStorage.getItem(KEY);
+      if (!raw) return d;
+      var o = JSON.parse(raw) || {};
+      var m = Object.assign(d, o);
+      m.gym = Object.assign(d.gym, o.gym || {});
+      m.water = Object.assign(d.water, o.water || {});
+      if (!Array.isArray(m.expenses)) m.expenses = [];
+      if (!Array.isArray(m.sessions)) m.sessions = [];
+      if (!Array.isArray(m.cats) || !m.cats.length) m.cats = d.cats;
+      if (!m.month) m.month = todayStr().slice(0, 7);
+      if (!Array.isArray(m.gym.weekdays)) m.gym.weekdays = d.gym.weekdays;
+      if (typeof m.gym.split !== 'object' || !m.gym.split) m.gym.split = {};
+      if (typeof m.gym.selected !== 'object' || !m.gym.selected) m.gym.selected = {};
+      return m;
+    } catch (e) { return d; }
+  }
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(S)); return true; }
+    catch (e) { toast('مساحة التخزين امتلت — امسح تسجيل صوتي قديم وجرب تاني'); return false; }
+  }
+
+  var toastT = null;
+  function toast(msg, kind) {
+    var w = $('#toast');
+    w.className = kind === 'water' ? 'water' : '';
+    w.firstElementChild.textContent = msg;
+    w.classList.add('on');
+    clearTimeout(toastT);
+    toastT = setTimeout(function () { w.classList.remove('on'); }, 2600);
+  }
+
+  /* ---------------- audio storage ---------------- */
+  var AudioStore = (function () {
+    var dbp = null;
+    function open() {
+      if (dbp) return dbp;
+      dbp = new Promise(function (res, rej) {
+        var r;
+        try { r = indexedDB.open('masareef_audio', 1); } catch (e) { rej(e); return; }
+        r.onupgradeneeded = function () {
+          var db = r.result;
+          if (!db.objectStoreNames.contains('clips')) db.createObjectStore('clips');
+        };
+        r.onsuccess = function () { res(r.result); };
+        r.onerror = function () { rej(r.error || new Error('idb')); };
+        r.onblocked = function () { rej(new Error('blocked')); };
+      });
+      return dbp;
+    }
+    function tx(mode, fn) {
+      return open().then(function (db) {
+        return new Promise(function (res, rej) {
+          var t = db.transaction('clips', mode), rq = fn(t.objectStore('clips'));
+          t.oncomplete = function () { res(rq && rq.result !== undefined ? rq.result : true); };
+          t.onerror = function () { rej(t.error || new Error('tx')); };
+          t.onabort = function () { rej(t.error || new Error('abort')); };
+        });
+      });
+    }
+    return {
+      put: function (id, blob) { return tx('readwrite', function (st) { return st.put(blob, id); }); },
+      get: function (id) { return tx('readonly', function (st) { return st.get(id); }).then(function (v) { return v || null; }); },
+      del: function (id) { return tx('readwrite', function (st) { return st.delete(id); }).catch(function () { }); }
+    };
+  })();
+
+  function blobToDataUrl(blob) {
+    return new Promise(function (res, rej) {
+      var fr = new FileReader();
+      fr.onload = function () { res(fr.result); };
+      fr.onerror = function () { rej(fr.error); };
+      fr.readAsDataURL(blob);
+    });
+  }
+  function dataUrlToBlob(u) {
+    var p = u.split(','), m = p[0].match(/:(.*?);/), bin = atob(p[1]), arr = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+    return new Blob([arr], { type: m ? m[1] : 'audio/webm' });
+  }
+  function saveClip(id, blob) {
+    return AudioStore.put(id, blob).then(function () { return 'idb'; }).catch(function () {
+      return blobToDataUrl(blob).then(function (url) {
+        if (url.length > 1200000) throw new Error('too-big');
+        localStorage.setItem('aud_' + id, url);
+        return 'ls';
+      });
+    });
+  }
+  function getClip(id) {
+    return AudioStore.get(id).catch(function () { return null; }).then(function (b) {
+      if (b) return b;
+      var u = localStorage.getItem('aud_' + id);
+      return u ? dataUrlToBlob(u) : null;
+    });
+  }
+  function delClip(id) {
+    try { localStorage.removeItem('aud_' + id); } catch (e) { }
+    return AudioStore.del(id);
+  }
+
+  var player = new Audio();
+  player.preload = 'auto';
+  var playingId = null;
+  player.onended = function () { playingId = null; paintPlay(); };
+  player.onpause = function () { paintPlay(); };
+  player.onplay = function () { paintPlay(); };
+  function paintPlay() {
+    $$('[data-play]').forEach(function (b) {
+      var on = b.getAttribute('data-play') === playingId && !player.paused;
+      b.classList.toggle('on', on);
+      b.innerHTML = on ? PAUSE_SVG : PLAY_SVG;
+    });
+  }
+  function toggleClip(id) {
+    if (playingId === id && player.src) {
+      if (player.paused) player.play().catch(function () { });
+      else player.pause();
+      return;
+    }
+    getClip(id).then(function (blob) {
+      if (!blob) { toast('التسجيل مش موجود على الجهاز'); return; }
+      if (player.src) URL.revokeObjectURL(player.src);
+      player.src = URL.createObjectURL(blob);
+      playingId = id;
+      player.play().catch(function () { toast('مش قادر يشغّل التسجيل'); });
+      paintPlay();
+    });
+  }
+
+  /* ---------------- recorder ---------------- */
+  var Rec = { mr: null, stream: null, chunks: [], t0: 0, timer: null, mime: '', durSec: 0, pending: null };
+  function recSupported() { return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder); }
+  function startRec() {
+    if (Rec.mr && Rec.mr.state === 'recording') { stopRec(); return; }
+    if (!recSupported()) { toast('التسجيل مش متاح هنا، استخدم "ملف صوتي"'); return; }
+    navigator.mediaDevices.getUserMedia({ audio: true }).then(function (st) {
+      var types = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'];
+      var mt = '';
+      for (var i = 0; i < types.length; i++) {
+        if (window.MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(types[i])) { mt = types[i]; break; }
+      }
+      var mr;
+      try { mr = mt ? new MediaRecorder(st, { mimeType: mt }) : new MediaRecorder(st); }
+      catch (e) { try { mr = new MediaRecorder(st); } catch (e2) { toast('التسجيل مش متاح هنا، استخدم "ملف صوتي"'); return; } }
+      Rec.mr = mr; Rec.stream = st; Rec.chunks = []; Rec.t0 = Date.now();
+      mr.ondataavailable = function (e) { if (e.data && e.data.size) Rec.chunks.push(e.data); };
+      mr.onstop = function () { finishRec(); };
+      mr.start();
+      $('#recBtn').classList.add('rec');
+      $('#recLabel').textContent = 'إيقاف التسجيل';
+      $('#voiceState').textContent = 'بيسجل… 00:00';
+      clearInterval(Rec.timer);
+      Rec.timer = setInterval(function () {
+        $('#voiceState').textContent = 'بيسجل… ' + dur((Date.now() - Rec.t0) / 1000);
+      }, 400);
+    }).catch(function () {
+      toast('مش قادر أوصل للمايك، استخدم "ملف صوتي"');
+    });
+  }
+  function stopRec() {
+    if (Rec.mr && Rec.mr.state !== 'inactive') {
+      Rec.durSec = (Date.now() - Rec.t0) / 1000;
+      Rec.mime = Rec.mr.mimeType || 'audio/webm';
+      Rec.mr.stop();
+    }
+  }
+  function finishRec() {
+    clearInterval(Rec.timer); Rec.timer = null;
+    if (Rec.stream) { Rec.stream.getTracks().forEach(function (t) { t.stop(); }); Rec.stream = null; }
+    Rec.mr = null;
+    $('#recBtn').classList.remove('rec');
+    $('#recLabel').textContent = 'تسجيل صوتي';
+    var blob = new Blob(Rec.chunks, { type: Rec.mime || 'audio/webm' });
+    if (!blob.size) { $('#voiceState').textContent = 'مفيش صوت اتسجل'; return; }
+    setPendingClip(blob, Rec.durSec);
+  }
+  function setPendingClip(blob, durSec) {
+    if (Rec.pending && Rec.pending.url) URL.revokeObjectURL(Rec.pending.url);
+    var url = URL.createObjectURL(blob);
+    Rec.pending = { blob: blob, dur: durSec || 0, url: url };
+    var p = $('#voicePreview');
+    p.hidden = false; p.src = url;
+    $('#voiceState').textContent = durSec ? 'تسجيل جاهز · ' + dur(durSec) : 'ملف صوتي جاهز';
+  }
+  function clearPending() {
+    if (Rec.pending && Rec.pending.url) URL.revokeObjectURL(Rec.pending.url);
+    Rec.pending = null;
+    var p = $('#voicePreview');
+    p.hidden = true; p.removeAttribute('src');
+    $('#voiceState').textContent = 'سجّل كلامك عن المصروف';
+  }
+
+  /* ---------------- expenses ---------------- */
+  var curCat = 'أكل';
+  function renderCats() {
+    $('#exCats').innerHTML = S.cats.map(function (c) {
+      return '<button type="button" class="chip' + (c === curCat ? ' on' : '') + '" data-cat="' + esc(c) + '">' + esc(c) + '</button>';
+    }).join('');
+  }
+  function renderExpenses() {
+    var t = todayStr(), todaySum = 0, monthSum = 0;
+    S.expenses.forEach(function (e) {
+      if (e.date === t) todaySum += e.amount;
+      if (e.date.slice(0, 7) === S.month) monthSum += e.amount;
+    });
+    $('#sumToday').innerHTML = money(todaySum) + '<em>ج.م</em>';
+    $('#sumMonth').innerHTML = money(monthSum) + '<em>ج.م</em>';
+    $('#sumMonthLabel').textContent = 'مصروف ' + monthLabel(S.month);
+    $('#monthTitle').textContent = monthLabel(S.month);
+    renderCats();
+
+    var rows = S.expenses.filter(function (e) { return e.date.slice(0, 7) === S.month; })
+      .sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : (b.ts || 0) - (a.ts || 0); });
+
+    if (!rows.length) {
+      $('#exList').innerHTML = '<div class="empty">مفيش مصاريف مسجلة في ' + esc(monthLabel(S.month)) + '.</div>';
+      paintPlay();
+      return;
+    }
+    var html = '', curDay = '', daySum = 0, buf = [];
+    function flush() {
+      if (!buf.length) return;
+      html += '<div class="day-group"><div class="day-head"><b>' + esc(dateLabel(curDay)) + '</b><span>' + money(daySum) + ' ج.م</span></div>' + buf.join('') + '</div>';
+      buf = []; daySum = 0;
+    }
+    rows.forEach(function (e) {
+      if (e.date !== curDay) { flush(); curDay = e.date; }
+      daySum += e.amount;
+      buf.push(
+        '<div class="exp">' +
+        (e.audio ? '<button class="icon-btn" type="button" data-play="' + esc(e.audio) + '" aria-label="تشغيل التسجيل">' + PLAY_SVG + '</button>' : '') +
+        '<div class="meta">' +
+        '<div class="t1"><span class="tag">' + esc(e.cat) + '</span>' + (e.note ? '<span>' + esc(e.note) + '</span>' : '') + '</div>' +
+        '<div class="t2">' + timeLabel(e.ts) + (e.audio ? ' · تسجيل صوتي' : '') + '</div>' +
+        '</div>' +
+        '<div class="amt">' + money(e.amount) + '</div>' +
+        '<button class="icon-btn danger" type="button" data-del="' + esc(e.id) + '" aria-label="حذف">' + TRASH_SVG + '</button>' +
+        '</div>'
+      );
+    });
+    flush();
+    $('#exList').innerHTML = html;
+    paintPlay();
+  }
+  function addExpense() {
+    var amt = parseNum($('#exAmount').value);
+    if (!(amt > 0)) { toast('اكتب المبلغ الأول'); $('#exAmount').focus(); return; }
+    var e = {
+      id: uid(), amount: Math.round(amt * 100) / 100, cat: curCat,
+      note: $('#exNote').value.trim(), date: $('#exDate').value || todayStr(),
+      ts: Date.now(), audio: null, adur: 0
+    };
+    var btn = $('#exAdd');
+    btn.disabled = true;
+    function done() {
+      S.expenses.push(e);
+      S.month = e.date.slice(0, 7);
+      save();
+      $('#exAmount').value = '';
+      $('#exNote').value = '';
+      $('#exDate').value = todayStr();
+      clearPending();
+      btn.disabled = false;
+      renderExpenses();
+      renderWater();
+      toast('اتسجل المصروف');
+    }
+    if (Rec.pending) {
+      var clipId = uid(), pend = Rec.pending;
+      saveClip(clipId, pend.blob).then(function () {
+        e.audio = clipId; e.adur = pend.dur || 0; done();
+      }).catch(function () {
+        done();
+        toast('المصروف اتسجل، بس التسجيل الصوتي كبير على المساحة المتاحة');
+      });
+    } else done();
+  }
+  function deleteExpense(id) {
+    var e = S.expenses.filter(function (x) { return x.id === id; })[0];
+    if (!e) return;
+    if (!confirm('أحذف المصروف ده؟')) return;
+    S.expenses = S.expenses.filter(function (x) { return x.id !== id; });
+    if (e.audio) delClip(e.audio);
+    save();
+    renderExpenses();
+  }
+
+  /* ---------------- gym data: خمس مجموعات عضلية ---------------- */
+  var GROUPS = [
+    { id: 'chest', name: 'صدر' },
+    { id: 'back', name: 'ظهر' },
+    { id: 'shoulder', name: 'كتف' },
+    { id: 'leg', name: 'رجل' },
+    { id: 'arm', name: 'ذراع' }
+  ];
+  /* كل تمرين: كود الصورة + الاسم العربي + نصيحة أداء */
+  var LIB = {
+    chest: [
+      ['Barbell_Bench_Press_-_Medium_Grip', 'بنش برس بالبار', 'نزّل البار لحد منتصف الصدر والكوع قريب من الجسم، واطلع من غير ما ترفع كتفك.'],
+      ['Barbell_Incline_Bench_Press_-_Medium_Grip', 'بنش مايل بالبار', 'بنش مايل 30-45 درجة، نزّل على أعلى الصدر واطلع لفوق وورا.'],
+      ['Dumbbell_Bench_Press', 'بنش برس دمبل', 'الدمبل يتحرك في قوس، نزّل لحد مستوى الصدر والكوع 45 درجة.'],
+      ['Incline_Dumbbell_Press', 'بنش مايل دمبل', 'كتفك مشدود لتحت، نزّل بتحكم واطلع لفوق.'],
+      ['Dumbbell_Flyes', 'تفتيح دمبل مستوي', 'دراعك شبه مفرودة، افتح لحد إحساس التمدد وارجع تعانق.'],
+      ['Cable_Crossover', 'كابل كروس', 'كابل من فوق، اعمل قوس لتحت وقدّام ووقف لحظة في الآخر.'],
+      ['Butterfly', 'تفتيح جهاز', 'الكوع ثابت، اضغط الصدر لبعضه بتحكم.'],
+      ['Pushups', 'ضغط بوش أب', 'جسمك خط واحد، نزّل لحد ما صدرك يقرب من الأرض.'],
+      ['Dips_-_Chest_Version', 'ديبس للصدر', 'ميل بسيط لقدّام، نزّل لحد إحساس التمدد في الصدر.'],
+      ['Decline_Barbell_Bench_Press', 'بنش مقلوب بالبار', 'ركّز على الجزء السفلي من الصدر، تحكم كامل.'],
+      ['Low_Cable_Crossover', 'كروس من تحت', 'كابل من تحت، ارفع لفوق وقدّام زي العِناق.'],
+      ['Smith_Machine_Bench_Press', 'بنش سميث', 'مسار ثابت، نزّل بتحكم وماتفلتش الكوع.']
+    ],
+    back: [
+      ['Wide-Grip_Lat_Pulldown', 'سحب أمامي واسع', 'نزّل كتفك الأول وبعدين اسحب بالكوع لحد أعلى الصدر.'],
+      ['Close-Grip_Front_Lat_Pulldown', 'سحب أمامي ضيق', 'قبضة ضيقة، اسحب لصدرك واضغط لوح الكتف في الآخر.'],
+      ['Pullups', 'عقلة', 'من التعليق، اسحب جسمك لحد ما ذقنك تعدي البار.'],
+      ['Bent_Over_Barbell_Row', 'تجديف بالبار', 'ظهرك مستقيم وميل 45، اسحب البار لبطنك.'],
+      ['Bent_Over_Two-Dumbbell_Row', 'تجديف دمبل', 'اسحب الدمبل ناحية الوسط والكوع جنب جسمك.'],
+      ['One-Arm_Dumbbell_Row', 'تجديف دمبل بذراع واحدة', 'ارتكز على البنش، اسحب الدمبل لفوق ناحية الحوض.'],
+      ['Seated_Cable_Rows', 'سحب أرضي', 'صدرك مرفوع، اسحب للمعدة من غير ما تتلوّى.'],
+      ['T-Bar_Row_with_Handle', 'تجديف تي بار', 'اسحب للصدر السفلي مع ضغط لوح الكتف.'],
+      ['Barbell_Deadlift', 'ديدليفت', 'ظهر مستقيم، ادفع بالأرض، والبار قريب من رجلك.'],
+      ['Hyperextensions_Back_Extensions', 'هايبر إكستنشن', 'ارفع لحد الاستقامة بس، ماتزودش للورا.'],
+      ['Barbell_Shrug', 'شراغ بالبار', 'ارفع كتفك لفوق وانت واقف، من غير لف الكتف.'],
+      ['Straight-Arm_Pulldown', 'سحب بذراع مفرودة', 'دراعك شبه مفرودة، نزّل البار من فوق لتحت.'],
+      ['Leverage_Iso_Row', 'تجديف جهاز', 'اسحب للخلف مع ضغط لوح الكتف.'],
+      ['Wide-Grip_Pulldown_Behind_The_Neck', 'سحب خلفي واسع', 'لو حسيت شد في الكتف استبدله بسحب أمامي.']
+    ],
+    shoulder: [
+      ['Barbell_Shoulder_Press', 'ضغط كتف بالبار', 'اضغط البار لفوق من غير ما تقوّس ضهرك.'],
+      ['Dumbbell_Shoulder_Press', 'ضغط كتف دمبل', 'الدمبل جانب راسك، اطلع لفوق لحد ما يبقوا جنب بعض.'],
+      ['Arnold_Dumbbell_Press', 'أرنولد برس', 'ابدأ بكفوفك ناحيتك ولف وانت بترفع.'],
+      ['Side_Lateral_Raise', 'رفرفة جانبي', 'ارفع لحد مستوى الكتف، الكوع ميل بسيط.'],
+      ['Front_Dumbbell_Raise', 'رفرفة أمامي', 'ارفع الدمبل لقدّام لحد مستوى العين بتحكم.'],
+      ['Bent_Over_Dumbbell_Rear_Delt_Raise_With_Head_On_Bench', 'رفرفة خلفي على بنش', 'ميل لقدّام، ارفع لجانبك واضغط الكتف الخلفي.'],
+      ['Cable_Rear_Delt_Fly', 'رفرفة خلفي كابل', 'كابل من قدامك، افتح دراعك لجنبك.'],
+      ['Upright_Cable_Row', 'سحب عمودي كابل', 'اسحب لفوق لحد الصدر العلوي والكوع فوق.'],
+      ['Standing_Dumbbell_Upright_Row', 'سحب عمودي دمبل', 'من غير شد في الرقبة، الكوع هو اللي يطلع.'],
+      ['Face_Pull', 'فيس بول', 'اسحب ناحية وجهك وافتح الكوع لضغط الكتف الخلفي.'],
+      ['Cable_Seated_Lateral_Raise', 'رفرفة جانبي كابل', 'كابل من ورا، ارفع لجانبك بشد مستمر.'],
+      ['Barbell_Rear_Delt_Row', 'تجديف خلفي بالبار', 'ميل لقدّام 45، اسحب للصدر العلوي.'],
+      ['Smith_Machine_Upright_Row', 'سحب عمودي سميث', 'مسار ثابت، تحكم كامل في النزول.']
+    ],
+    leg: [
+      ['Barbell_Squat', 'سكوات بالبار', 'نزّل لحد ما فخذك يوازي الأرض والركبة في اتجاه صوابعك.'],
+      ['Barbell_Full_Squat', 'سكوات كامل', 'نزول أعمق، ظهر مستقيم وكعب ثابت.'],
+      ['Leg_Press', 'ليج برس', 'ماتقفلش الركبة في الآخر ونزّل بتحكم.'],
+      ['Leg_Extensions', 'ليج إكستنشن', 'اقفل لحظة في الآخر ونزّل بالراحة.'],
+      ['Lying_Leg_Curls', 'ليج كيرل مستلقي', 'اسحب الكعب ناحية الحوض من غير ما ترفع وسطك.'],
+      ['Seated_Leg_Curl', 'ليج كيرل جلوس', 'تحكم كامل في المدى من غير هز.'],
+      ['Romanian_Deadlift', 'رومانيان ديدليفت', 'الركبة ميل بسيط، نزّل لحد نص السمانة وحس بالشد في الورا.'],
+      ['Barbell_Hip_Thrust', 'هب ثرست', 'ارتكز على كتفك، ادفع الحوض لفوق واقفل الجلوت.'],
+      ['Barbell_Lunge', 'لانجز بالبار', 'خطوة لقدّام، نزّل الركبة الخلفية ناحية الأرض.'],
+      ['Dumbbell_Lunges', 'لانجز دمبل', 'جسمك مستقيم والخطوة طويلة كفاية.'],
+      ['Standing_Calf_Raises', 'كاف رايز واقف', 'اطلع على مشط رجلك لأعلى نقطة وانزل ببطء.'],
+      ['Seated_Calf_Raise', 'كاف رايز جلوس', 'مدى كامل، وقفة ثانية فوق وتحت.'],
+      ['Barbell_Seated_Calf_Raise', 'كاف رايز بالبار جلوس', 'بار على ركبك، تحكم كامل في الحركة.'],
+      ['Good_Morning', 'جود مورنينج', 'ميل من الوسط بضهر مستقيم لحد إحساس الشد.']
+    ],
+    arm: [
+      ['Barbell_Curl', 'بايسبس بار', 'الكوع ثابت جنب جسمك وماتلفش بضهرك.'],
+      ['EZ-Bar_Curl', 'بايسبس بار متعرج', 'قبضة متعرجة أريح للرسغ، نفس التحكم.'],
+      ['Dumbbell_Bicep_Curl', 'بايسبس دمبل', 'لف الدمبل وانت بترفع لضغط البايسبس أكتر.'],
+      ['Incline_Dumbbell_Curl', 'بايسبس على بنش مايل', 'الدراع لورا لتمدد الرأس الطويل للبايسبس.'],
+      ['Preacher_Curl', 'بايسبس بريتشر', 'الدراع مسنود، اطلع بالراحة وماتفردش بالكامل.'],
+      ['Concentration_Curls', 'تركيز', 'ارتكز بالكوع على فخذك وارفع بتركيز.'],
+      ['Hammer_Curls', 'مطرقة', 'قبضة محايدة، بتشتغل العضلة العضدية.'],
+      ['Cable_Hammer_Curls_-_Rope_Attachment', 'مطرقة كابل', 'حبل وقبضة محايدة، شد مستمر.'],
+      ['Reverse_Barbell_Curl', 'بايسبس عكسي', 'الكف لتحت، بيشتغل الساعد والعضدية الكعبرية.'],
+      ['Close-Grip_Barbell_Bench_Press', 'ضغط ضيق للترايسبس', 'قبضة أضيق من الكتف والكوع قريب من الجسم.'],
+      ['Triceps_Pushdown', 'بوش داون كابل', 'الكوع ثابت، افرد الدراع بالكامل واضغط في الآخر.'],
+      ['Cable_Rope_Overhead_Triceps_Extension', 'ترايسبس فوق الراس كابل', 'الكوع ثابت، مدى كامل للرأس الطويل.'],
+      ['EZ-Bar_Skullcrusher', 'جمجمة', 'نزّل البار ناحية جبهتك والكوع ثابت.'],
+      ['Dips_-_Triceps_Version', 'ديبس ترايسبس', 'جسمك عمودي، نزّل لحد 90 درجة.'],
+      ['Palms-Up_Barbell_Wrist_Curl_Over_A_Bench', 'رسغ باي بالبار', 'لف الرسغ لفوق بمدى كامل.'],
+      ['Seated_Palms-Down_Barbell_Wrist_Curl', 'رسغ عكسي', 'أوزان خفيفة، الرسغ بس هو اللي يتحرك.']
+    ]
+  };
+  function exInfo(gid, key) {
+    var arr = LIB[gid] || [];
+    for (var i = 0; i < arr.length; i++) if (arr[i][0] === key) return { id: arr[i][0], ar: arr[i][1], cue: arr[i][2], muscle: (typeof EX_MUSCLE !== 'undefined' && EX_MUSCLE[key]) || '' };
+    return { id: key, ar: key, cue: '' };
+  }
+  function exName(gid, key) { return exInfo(gid, key).ar; }
+  var WD_ORDER = [6, 0, 1, 2, 3, 4, 5];
+  function gName(id) { for (var i = 0; i < GROUPS.length; i++) if (GROUPS[i].id === id) return GROUPS[i].name; return id; }
+
+  var TEMPLATES = [
+    { id: 'five', name: '٥ أيام — عضلة في اليوم', weekdays: [6, 0, 1, 2, 3], split: { 6: ['chest'], 0: ['back'], 1: ['shoulder'], 2: ['leg'], 3: ['arm'] } },
+    { id: 'four', name: '٤ أيام — عليا / سفلي', weekdays: [6, 0, 2, 4], split: { 6: ['chest', 'shoulder'], 0: ['back', 'arm'], 2: ['leg'], 4: ['chest', 'back'] } },
+    { id: 'three', name: '٣ أيام — Full Body', weekdays: [6, 1, 3], split: { 6: ['chest', 'back', 'leg'], 1: ['shoulder', 'arm'], 3: ['chest', 'leg', 'arm'] } },
+    { id: 'two', name: 'يومين — مكثّف', weekdays: [6, 3], split: { 6: ['chest', 'back', 'leg'], 3: ['shoulder', 'arm', 'leg'] } }
+  ];
+
+  function sortedWeekdays() {
+    return S.gym.weekdays.slice().sort(function (a, b) { return WD_ORDER.indexOf(a) - WD_ORDER.indexOf(b); });
+  }
+  function setDays(n) {
+    n = Math.max(1, Math.min(7, n));
+    var cur = sortedWeekdays();
+    if (n < cur.length) cur = cur.slice(0, n);
+    else {
+      WD_ORDER.forEach(function (d) { if (cur.length < n && cur.indexOf(d) < 0) cur.push(d); });
+      cur = cur.sort(function (a, b) { return WD_ORDER.indexOf(a) - WD_ORDER.indexOf(b); });
+    }
+    S.gym.days = n;
+    S.gym.weekdays = cur;
+    save();
+    renderGym();
+  }
+  function toggleWeekday(d) {
+    var i = S.gym.weekdays.indexOf(d);
+    if (i >= 0) { if (S.gym.weekdays.length <= 1) { toast('لازم يوم واحد على الأقل'); return; } S.gym.weekdays.splice(i, 1); }
+    else S.gym.weekdays.push(d);
+    S.gym.days = S.gym.weekdays.length;
+    save();
+    renderGym();
+  }
+  function applyTemplate(id) {
+    var t = null;
+    for (var i = 0; i < TEMPLATES.length; i++) if (TEMPLATES[i].id === id) t = TEMPLATES[i];
+    if (!t) return;
+    S.gym.weekdays = t.weekdays.slice();
+    S.gym.days = t.weekdays.length;
+    S.gym.split = JSON.parse(JSON.stringify(t.split));
+    save();
+    renderGym();
+    toast('اتطبق نظام ' + t.name);
+  }
+  function toggleSplit(day, gid) {
+    var arr = S.gym.split[day] || (S.gym.split[day] = []);
+    var i = arr.indexOf(gid);
+    if (i >= 0) arr.splice(i, 1); else arr.push(gid);
+    save();
+    renderGym();
+  }
+  function toggleExercise(gid, key) {
+    var arr = S.gym.selected[gid] || (S.gym.selected[gid] = []);
+    var i = arr.indexOf(key);
+    if (i >= 0) arr.splice(i, 1); else arr.push(key);
+    save();
+    renderGym();
+  }
+
+  /* شاشة عرض الحركة */
+  var demoState = { id: null, frame: 0, timer: null, playing: true };
+  function paintDemoFrame() {
+    var el = $('#demoImg');
+    if (!el || !demoState.id) return;
+    el.src = 'media/' + demoState.id + '_' + demoState.frame + '.jpg';
+    var lbl = $('#demoFrameLbl');
+    if (lbl) lbl.textContent = demoState.frame ? 'وضع النهاية' : 'وضع البداية';
+  }
+  function startDemoLoop() {
+    stopDemoLoop();
+    demoState.timer = setInterval(function () {
+      demoState.frame = demoState.frame ? 0 : 1;
+      paintDemoFrame();
+    }, 950);
+  }
+  function stopDemoLoop() { if (demoState.timer) { clearInterval(demoState.timer); demoState.timer = null; } }
+  function openDemo(gid, key) {
+    var info = exInfo(gid, key);
+    var m = $('#demoModal');
+    $('#demoTitle').textContent = info.ar;
+    $('#demoGroup').textContent = gName(gid);
+    $('#demoCue').textContent = info.cue || '';
+    $('#demoMuscle').textContent = info.muscle ? 'المستهدف: ' + info.muscle : '';
+    demoState.id = info.id;
+    demoState.frame = 0;
+    demoState.playing = true;
+    var pb = $('#demoPlay');
+    if (pb) pb.textContent = 'إيقاف الحركة';
+    paintDemoFrame();
+    startDemoLoop();
+    m.classList.add('on');
+  }
+  function closeDemo() {
+    stopDemoLoop();
+    demoState.id = null;
+    var m = $('#demoModal');
+    m.classList.remove('on');
+    var el = $('#demoImg');
+    if (el) el.removeAttribute('src');
+  }
+
+  function renderGym() {
+    $('#daysVal').textContent = S.gym.days + (S.gym.days === 1 ? ' يوم' : ' أيام');
+    $('#daysHint').textContent = '';
+    $('#wdChips').innerHTML = WD_ORDER.map(function (d) {
+      var on = S.gym.weekdays.indexOf(d) >= 0;
+      return '<button type="button" class="chip mini' + (on ? ' on' : '') + '" data-wd="' + d + '">' + DAYS[d] + '</button>';
+    }).join('');
+    $('#tplChips').innerHTML = TEMPLATES.map(function (t) {
+      return '<button type="button" class="chip" data-tpl="' + t.id + '">' + t.name + '</button>';
+    }).join('');
+
+    var days = sortedWeekdays();
+    if (!days.length) {
+      $('#splitBox').innerHTML = '<div class="empty">اختار أيام التمرين الأول.</div>';
+    } else {
+      $('#splitBox').innerHTML = days.map(function (d) {
+        var arr = S.gym.split[d] || [];
+        return '<div class="day-row"><div class="dn">' + DAYS[d] + '</div><div class="chips" style="margin:0">' +
+          GROUPS.map(function (g) {
+            var on = arr.indexOf(g.id) >= 0;
+            return '<button type="button" class="chip mini' + (on ? ' on' : '') + '" data-split="' + d + '" data-grp="' + g.id + '">' + g.name + '</button>';
+          }).join('') + '</div></div>';
+      }).join('');
+    }
+
+    $('#exPick').innerHTML = GROUPS.map(function (g) {
+      var sel = S.gym.selected[g.id] || [];
+      return '<details class="grp"><summary><span>' + g.name + '</span><span class="cnt"><b>' + sel.length + '</b> مختار</span></summary>' +
+        '<div class="ex-list">' + LIB[g.id].map(function (e) {
+          var on = sel.indexOf(e[0]) >= 0;
+          return '<div class="ex-item"><input type="checkbox" data-ex="' + g.id + '" value="' + esc(e[0]) + '"' + (on ? ' checked' : '') + '>' +
+            '<span class="ex-nm">' + esc(e[1]) + '</span>' +
+            '<button type="button" class="ex-demo" data-demo="' + g.id + '|' + esc(e[0]) + '">شوف الحركة</button></div>';
+        }).join('') + '</div></details>';
+    }).join('');
+  }
+
+  /* ---------------- workout ---------------- */
+  function todayGroups() {
+    var g = S.gym.split[new Date().getDay()];
+    return Array.isArray(g) ? g.slice() : [];
+  }
+  function emptySet() { return { reps: '', w: '' }; }
+  function planEntries(groups) {
+    var out = [];
+    groups.forEach(function (g) {
+      (S.gym.selected[g] || []).forEach(function (key) {
+        var info = exInfo(g, key);
+        out.push({ key: key, group: g, name: info.ar, cue: info.cue, sets: [emptySet(), emptySet(), emptySet()] });
+      });
+    });
+    return out;
+  }
+  function startSession(groups) {
+    if (S.active) { toast('فيه تمرين شغال بالفعل'); return; }
+    groups = groups || todayGroups();
+    if (!groups.length) { toast('اختار عضلات اليوم من تاب الچيم'); return; }
+    var entries = planEntries(groups);
+    if (!entries.length) { toast('اختار التمارين بتاعتك من تحت الأول'); return; }
+    S.active = { startTs: Date.now(), date: todayStr(), groups: groups, entries: entries };
+    save();
+    renderWorkout();
+    startTicker();
+    go('gym');
+    toast('التمرين بدأ — بالتوفيق');
+  }
+  function addSet(i) {
+    var e = S.active && S.active.entries[i];
+    if (!e) return;
+    e.sets.push(emptySet());
+    save(); renderWorkout();
+  }
+  function delSet(i) {
+    var e = S.active && S.active.entries[i];
+    if (!e || e.sets.length <= 1) return;
+    e.sets.pop();
+    save(); renderWorkout();
+  }
+  function addExerciseToSession(key) {
+    if (!S.active || !key) return;
+    var parts = key.split('|'), gid = parts[0], ex = parts.slice(1).join('|');
+    for (var i = 0; i < S.active.entries.length; i++) if (S.active.entries[i].key === ex) { toast('التمرين موجود بالفعل'); return; }
+    var info = exInfo(gid, ex);
+    S.active.entries.push({ key: ex, group: gid, name: info.ar, cue: info.cue, sets: [emptySet(), emptySet(), emptySet()] });
+    save(); renderWorkout();
+  }
+  function finishSession() {
+    var a = S.active;
+    if (!a) return;
+    var d = Math.round((Date.now() - a.startTs) / 1000);
+    var entries = a.entries.map(function (e) {
+      return {
+        key: e.key, group: e.group, name: e.name,
+        sets: e.sets.map(function (s) { return { reps: parseNum(s.reps), w: parseNum(s.w) }; })
+          .filter(function (s) { return s.reps > 0 || s.w > 0; })
+      };
+    }).filter(function (e) { return e.sets.length > 0; });
+    if (!entries.length) {
+      if (!confirm('مفيش مجموعات اتسجلت. تقفل التمرين كده من غير بيانات؟')) return;
+    }
+    var setsN = 0, vol = 0;
+    entries.forEach(function (e) { e.sets.forEach(function (s) { setsN++; vol += (s.reps || 0) * (s.w || 0); }); });
+    S.sessions.unshift({ id: uid(), date: a.date || todayStr(), startTs: a.startTs, dur: d, sets: setsN, vol: Math.round(vol), entries: entries });
+    S.sessions = S.sessions.slice(0, 300);
+    S.active = null;
+    save();
+    stopTicker();
+    renderWorkout();
+    renderHistory();
+    toast('التمرين اتسجل · المدة ' + dur(d) + ' · ' + setsN + ' مجموعة');
+  }
+  function discardSession() {
+    if (!S.active) return;
+    if (!confirm('تلغي التمرين ده من غير ما يتسجل؟')) return;
+    S.active = null;
+    save(); stopTicker(); renderWorkout();
+  }
+
+  function renderWorkout() {
+    var a = S.active;
+    if (!a) {
+      var today = todayGroups();
+      var html = '<div class="card"><div class="card-title">تمرين النهارده <span class="hint">' + DAYS[new Date().getDay()] + '</span></div>';
+      if (today.length) {
+        html += '<div class="chips" style="margin:0 0 4px">' + today.map(function (g) {
+          var n = (S.gym.selected[g] || []).length;
+          return '<span class="chip mini on">' + gName(g) + ' · ' + n + ' تمرين</span>';
+        }).join('') + '</div>';
+        var ents = planEntries(today);
+        html += '<p class="small muted" style="margin-top:10px">' + (ents.length ? ents.length + ' تمرين جاهز، كل تمرين 3 مجموعات.' : 'اختار التمارين بتاعتك من تحت الأول.') + '</p>';
+        html += '<button class="btn block" id="startBtn" type="button">ابدأ التمرين</button>';
+      } else {
+        html += '<p class="small muted">النهارده يوم راحة في خطتك. لو عايز تتمرن براحتك اختار العضلات:</p>';
+        html += '<div class="chips">' + GROUPS.map(function (g) {
+          return '<button type="button" class="chip mini" data-extra="' + g.id + '">' + g.name + '</button>';
+        }).join('') + '</div>';
+        html += '<button class="btn block" id="startBtn" type="button" disabled>ابدأ التمرين</button>';
+      }
+      html += '</div>';
+      $('#workTop').innerHTML = html;
+      $('#workBody').innerHTML = '';
+      extraGroups = [];
+      return;
+    }
+    var cards = a.entries.map(function (e, i) {
+      var rows = e.sets.map(function (s, j) {
+        return '<div class="set-row"><span class="n">' + (j + 1) + '</span>' +
+          '<input class="inp" inputmode="numeric" data-i="' + i + '" data-s="' + j + '" data-f="reps" value="' + esc(s.reps) + '" placeholder="—">' +
+          '<input class="inp" inputmode="decimal" data-i="' + i + '" data-s="' + j + '" data-f="w" value="' + esc(s.w) + '" placeholder="—">' +
+          '</div>';
+      }).join('');
+      return '<div class="ws-ex"><div class="h"><b>' + esc(e.name) + '</b>' +
+        '<button type="button" class="ex-demo" data-demo="' + esc(e.group) + '|' + esc(e.key) + '">شوف الحركة</button></div>' +
+        '<div class="set-head"><div>جولة</div><div>عدّات</div><div>وزن (كجم)</div></div>' + rows +
+        '<div class="ws-tools"><button class="btn sm soft" type="button" data-addset="' + i + '">+ مجموعة</button>' +
+        '<button class="btn sm ghost" type="button" data-delset="' + i + '">− مجموعة</button></div></div>';
+    }).join('');
+    var opts = GROUPS.map(function (g) {
+      return '<optgroup label="' + g.name + '">' + LIB[g.id].map(function (e) {
+        return '<option value="' + esc(g.id + '|' + e[0]) + '">' + esc(e[1]) + '</option>';
+      }).join('') + '</optgroup>';
+    }).join('');
+    $('#workTop').innerHTML =
+      '<div class="timer-card"><div><div class="l">مدة التمرين</div><div class="t" id="timerTxt">' + dur((Date.now() - a.startTs) / 1000) + '</div></div>' +
+      '<button class="btn" id="finishBtn" type="button">خلّصت</button></div>';
+    $('#workBody').innerHTML = cards +
+      '<div class="card"><div class="card-title">زوّد تمرين</div>' +
+      '<select class="inp" id="addExSel">' + opts + '</select>' +
+      '<button class="btn ghost block" id="addExBtn" type="button">أضف للتمرين</button>' +
+      '<button class="btn danger block" id="discardBtn" type="button">إلغاء التمرين</button></div>';
+    startTicker();
+  }
+
+  function renderHistory() {
+    if (!S.sessions.length) {
+      $('#histList').innerHTML = '<div class="empty">لسه مفيش تمارين متسجلة.</div>';
+      return;
+    }
+    $('#histList').innerHTML = S.sessions.slice(0, 30).map(function (s) {
+      var det = (s.entries || []).map(function (e) {
+        var st = e.sets.map(function (x, i) { return (i + 1) + ') ' + (x.reps || 0) + '×' + (x.w || 0); }).join(' · ');
+        return '<div class="small" style="margin-top:5px"><b>' + esc(e.name) + '</b> <span class="muted">' + st + '</span></div>';
+      }).join('');
+      return '<div class="sess"><div class="h"><b>' + dur(s.dur) + '</b><span>' + esc(dateLabel(s.date)) + '</span></div>' +
+        '<div class="d">' + (s.sets || 0) + ' مجموعة · ' + money(s.vol || 0) + ' كجم إجمالي</div>' +
+        (det ? '<details><summary>تفاصيل التمرين</summary>' + det + '</details>' : '') + '</div>';
+    }).join('');
+  }
+
+  var ticker = null;
+  function startTicker() {
+    stopTicker();
+    ticker = setInterval(function () {
+      var t = $('#timerTxt');
+      if (!t || !S.active) { stopTicker(); return; }
+      t.textContent = dur((Date.now() - S.active.startTs) / 1000);
+    }, 1000);
+  }
+  function stopTicker() { if (ticker) { clearInterval(ticker); ticker = null; } }
+
+  /* العضلة المستهدفة لكل تمرين (من بيانات التمارين) */
+  var EX_MUSCLE = {
+    'Barbell_Bench_Press_-_Medium_Grip': 'صدر · كتف + ترايسبس',
+    'Barbell_Incline_Bench_Press_-_Medium_Grip': 'صدر · كتف + ترايسبس',
+    'Dumbbell_Bench_Press': 'صدر · كتف + ترايسبس',
+    'Incline_Dumbbell_Press': 'صدر · كتف + ترايسبس',
+    'Dumbbell_Flyes': 'صدر',
+    'Cable_Crossover': 'صدر · كتف',
+    'Butterfly': 'صدر',
+    'Pushups': 'صدر · كتف + ترايسبس',
+    'Dips_-_Chest_Version': 'صدر · كتف + ترايسبس',
+    'Decline_Barbell_Bench_Press': 'صدر · كتف + ترايسبس',
+    'Low_Cable_Crossover': 'صدر · كتف',
+    'Smith_Machine_Bench_Press': 'صدر · كتف + ترايسبس',
+    'Wide-Grip_Lat_Pulldown': 'لاتس · بايسبس + وسط الظهر',
+    'Close-Grip_Front_Lat_Pulldown': 'لاتس · بايسبس + وسط الظهر',
+    'Pullups': 'لاتس · بايسبس + وسط الظهر',
+    'Bent_Over_Barbell_Row': 'وسط الظهر · بايسبس + لاتس',
+    'Bent_Over_Two-Dumbbell_Row': 'وسط الظهر · بايسبس + لاتس',
+    'One-Arm_Dumbbell_Row': 'وسط الظهر · بايسبس + لاتس',
+    'Seated_Cable_Rows': 'وسط الظهر · بايسبس + لاتس',
+    'T-Bar_Row_with_Handle': 'وسط الظهر · بايسبس + لاتس',
+    'Barbell_Deadlift': 'أسفل الظهر · سمانة + ساعد',
+    'Hyperextensions_Back_Extensions': 'أسفل الظهر · جلوت + خلفي الفخذ',
+    'Barbell_Shrug': 'ترابيس',
+    'Straight-Arm_Pulldown': 'لاتس',
+    'Leverage_Iso_Row': 'لاتس · بايسبس + وسط الظهر',
+    'Wide-Grip_Pulldown_Behind_The_Neck': 'لاتس · بايسبس + وسط الظهر',
+    'Barbell_Shoulder_Press': 'كتف · صدر + ترايسبس',
+    'Dumbbell_Shoulder_Press': 'كتف · ترايسبس',
+    'Arnold_Dumbbell_Press': 'كتف · ترايسبس',
+    'Side_Lateral_Raise': 'كتف',
+    'Front_Dumbbell_Raise': 'كتف',
+    'Bent_Over_Dumbbell_Rear_Delt_Raise_With_Head_On_Bench': 'كتف',
+    'Cable_Rear_Delt_Fly': 'كتف',
+    'Upright_Cable_Row': 'ترابيس · كتف',
+    'Standing_Dumbbell_Upright_Row': 'ترابيس · بايسبس + كتف',
+    'Face_Pull': 'كتف · وسط الظهر',
+    'Cable_Seated_Lateral_Raise': 'كتف · وسط الظهر + ترابيس',
+    'Barbell_Rear_Delt_Row': 'كتف · بايسبس + لاتس',
+    'Smith_Machine_Upright_Row': 'ترابيس · بايسبس + وسط الظهر',
+    'Barbell_Squat': 'أمامي الفخذ · سمانة + جلوت',
+    'Barbell_Full_Squat': 'أمامي الفخذ · سمانة + جلوت',
+    'Leg_Press': 'أمامي الفخذ · سمانة + جلوت',
+    'Leg_Extensions': 'أمامي الفخذ',
+    'Lying_Leg_Curls': 'خلفي الفخذ',
+    'Seated_Leg_Curl': 'خلفي الفخذ',
+    'Romanian_Deadlift': 'خلفي الفخذ · سمانة + جلوت',
+    'Barbell_Hip_Thrust': 'جلوت · سمانة + خلفي الفخذ',
+    'Barbell_Lunge': 'أمامي الفخذ · سمانة + جلوت',
+    'Dumbbell_Lunges': 'أمامي الفخذ · سمانة + جلوت',
+    'Standing_Calf_Raises': 'سمانة',
+    'Seated_Calf_Raise': 'سمانة',
+    'Barbell_Seated_Calf_Raise': 'سمانة',
+    'Good_Morning': 'خلفي الفخذ · بطن + جلوت',
+    'Barbell_Curl': 'بايسبس · ساعد',
+    'EZ-Bar_Curl': 'بايسبس',
+    'Dumbbell_Bicep_Curl': 'بايسبس · ساعد',
+    'Incline_Dumbbell_Curl': 'بايسبس',
+    'Preacher_Curl': 'بايسبس',
+    'Concentration_Curls': 'بايسبس · ساعد',
+    'Hammer_Curls': 'بايسبس',
+    'Cable_Hammer_Curls_-_Rope_Attachment': 'بايسبس',
+    'Reverse_Barbell_Curl': 'بايسبس · ساعد',
+    'Close-Grip_Barbell_Bench_Press': 'ترايسبس · صدر + كتف',
+    'Triceps_Pushdown': 'ترايسبس',
+    'Cable_Rope_Overhead_Triceps_Extension': 'ترايسبس',
+    'EZ-Bar_Skullcrusher': 'ترايسبس · ساعد',
+    'Dips_-_Triceps_Version': 'ترايسبس · صدر + كتف',
+    'Palms-Up_Barbell_Wrist_Curl_Over_A_Bench': 'ساعد',
+    'Seated_Palms-Down_Barbell_Wrist_Curl': 'ساعد',
+  };
+
+  /* ---------------- water ---------------- */
+  var extraGroups = [];
+  function waterToday() { return S.water.log[todayStr()] || 0; }
+  function setWater(n) {
+    var t = todayStr();
+    n = Math.max(0, Math.min(30, n));
+    if (n === 0) delete S.water.log[t]; else S.water.log[t] = n;
+    save();
+    renderWater();
+  }
+  function renderWater() {
+    var t = todayStr(), c = S.water.log[t] || 0, goal = S.water.goal || 8;
+    var dl = dateLabel(t);
+    $('#waterDate').textContent = dl.indexOf(' · ') >= 0 ? dl.split(' · ').pop() : dl;
+    var cups = '';
+    for (var i = 0; i < goal; i++) cups += '<button class="cup' + (i < c ? ' on' : '') + '" type="button" data-cup="' + i + '" aria-label="كوب ' + (i + 1) + '"></button>';
+    $('#cups').innerHTML = cups;
+    $('#waterLine').textContent = c + ' من ' + goal + ' أكواب · ' + money(c * 250) + ' مل';
+
+    var days = [], max = Math.max(goal, 1);
+    for (var j = 6; j >= 0; j--) {
+      var d = new Date(); d.setDate(d.getDate() - j);
+      var ds = todayStr(d), v = S.water.log[ds] || 0;
+      days.push({ ds: ds, v: v });
+      max = Math.max(max, v);
+    }
+    $('#wbar').innerHTML = days.map(function (x) {
+      var h = Math.round((x.v / max) * 50) + 3;
+      return '<div><i class="' + (x.v > 0 ? 'on' : '') + '" style="height:' + h + 'px"></i><small>' + x.ds.slice(8) + '</small></div>';
+    }).join('');
+
+    $('#goalVal').textContent = goal + ' أكواب';
+    $('#remTgl').classList.toggle('on', !!S.water.on);
+    $('#remHint').textContent = S.water.on ? ('كل ' + S.water.every + ' دقيقة من ' + S.water.from + ':00 لـ ' + S.water.to + ':00') : 'مقفول';
+    $('#remEvery').innerHTML = [30, 45, 60, 90, 120].map(function (m) {
+      return '<button type="button" class="chip mini' + (S.water.every === m ? ' on' : '') + '" data-every="' + m + '">' + m + ' دقيقة</button>';
+    }).join('');
+    $('#remFrom').value = S.water.from;
+    $('#remTo').value = S.water.to;
+    $('#storeInfo').textContent = 'محفوظ على الجهاز: ' + S.expenses.length + ' مصروف · ' + S.sessions.length + ' تمرين. التسجيلات الصوتية محفوظة في مكان منفصل ومش بتنزل مع النسخة.';
+  }
+
+  var actx = null;
+  function beep() {
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!actx) actx = new AC();
+      if (actx.state === 'suspended') actx.resume();
+      var o = actx.createOscillator(), g = actx.createGain();
+      o.type = 'sine'; o.frequency.value = 880;
+      o.connect(g); g.connect(actx.destination);
+      var t0 = actx.currentTime;
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(0.12, t0 + 0.03);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.4);
+      o.start(t0); o.stop(t0 + 0.42);
+    } catch (e) { }
+  }
+  function remindWater() {
+    var c = waterToday(), goal = S.water.goal || 8;
+    var msg = c >= goal ? 'شربت هدفك النهارده، كفاية كده' : 'وقت المية · ' + c + ' من ' + goal;
+    toast(msg, 'water');
+    beep();
+    try { if (navigator.vibrate) navigator.vibrate([120, 70, 120]); } catch (e) { }
+    try {
+      if (window.Notification && Notification.permission === 'granted') new Notification('مياه', { body: msg, tag: 'water' });
+    } catch (e) { }
+  }
+  function waterTick() {
+    if (!S.water.on) return;
+    var now = new Date();
+    var h = now.getHours() + now.getMinutes() / 60;
+    if (h < S.water.from || h >= S.water.to) return;
+    if (waterToday() >= (S.water.goal || 8)) return;
+    var every = (S.water.every || 60) * 60000;
+    if (Date.now() - (S.water.last || 0) < every) return;
+    S.water.last = Date.now();
+    save();
+    remindWater();
+  }
+
+  /* ---------------- backup ---------------- */
+  function exportData() {
+    var payload = { app: 'masareef-wa-gym', v: 1, exportedAt: new Date().toISOString(), state: S };
+    var json = JSON.stringify(payload, null, 1);
+    var fname = 'masareef-backup-' + todayStr() + '.json';
+    // نسخة الأندرويد: بنسلم الملف للتطبيق نفسه لأنه مش بيسمح بتنزيل مباشر من صفحة محلية
+    try {
+      if (window.AndroidBridge && typeof window.AndroidBridge.saveBackup === 'function') {
+        window.AndroidBridge.saveBackup(fname, json);
+        toast('اتحفظت النسخة على الجهاز');
+        return;
+      }
+    } catch (e) { }
+    var blob = new Blob([json], { type: 'application/json' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = fname;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(url); a.remove(); }, 1500);
+    toast('اتنزلت النسخة الاحتياطية');
+  }
+  function importData(file) {
+    var fr = new FileReader();
+    fr.onload = function () {
+      try {
+        var o = JSON.parse(String(fr.result));
+        var st = o.state || o;
+        if (!st || (!st.expenses && !st.gym)) throw new Error('bad');
+        if (!confirm('استرجاع النسخة هيستبدل البيانات الحالية. تمام؟')) return;
+        localStorage.setItem(KEY, JSON.stringify(st));
+        location.reload();
+      } catch (e) { toast('الملف ده مش نسخة صالحة'); }
+    };
+    fr.onerror = function () { toast('مش قادر أقرأ الملف'); };
+    fr.readAsText(file);
+  }
+
+  /* ---------------- navigation ---------------- */
+  var TABS = { exp: ['v-exp'], food: ['v-food'], gym: ['v-work', 'v-gym'], water: ['v-water'], more: ['v-more'] };
+  function go(tab) {
+    if (!TABS[tab]) tab = 'exp';
+    var on = TABS[tab];
+    Object.keys(TABS).forEach(function (k) {
+      TABS[k].forEach(function (id) { $('#' + id).classList.toggle('on', on.indexOf(id) >= 0); });
+    });
+    $$('.tab').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-tab') === tab); });
+    if (tab === 'exp') renderExpenses();
+    if (tab === 'food') renderFood();
+    if (tab === 'gym') { renderWorkout(); renderHistory(); renderGym(); }
+    if (tab === 'water') renderWater();
+    if (tab === 'more') { renderMore(); renderProgress(); }
+    try { window.scrollTo(0, 0); } catch (e) { }
+  }
+  function shiftMonth(delta) {
+    var p = S.month.split('-');
+    var d = new Date(+p[0], +p[1] - 1 + delta, 1);
+    S.month = d.getFullYear() + '-' + pad(d.getMonth() + 1);
+    save();
+    renderExpenses();
+  }
+
+  /* ---------------- events ---------------- */
+  function closestOf(el, sel) { while (el && el !== document) { if (el.matches && el.matches(sel)) return el; el = el.parentNode; } return null; }
+
+  document.addEventListener('click', function (ev) {
+    var el = ev.target, t;
+    if ((t = closestOf(el, '[data-tab]'))) { go(t.getAttribute('data-tab')); return; }
+    if ((t = closestOf(el, '[data-cat]'))) { curCat = t.getAttribute('data-cat'); renderCats(); return; }
+    if ((t = closestOf(el, '[data-play]'))) { toggleClip(t.getAttribute('data-play')); return; }
+    if ((t = closestOf(el, '[data-del]'))) { deleteExpense(t.getAttribute('data-del')); return; }
+    if ((t = closestOf(el, '[data-wd]'))) { toggleWeekday(+t.getAttribute('data-wd')); return; }
+    if ((t = closestOf(el, '[data-tpl]'))) { applyTemplate(t.getAttribute('data-tpl')); return; }
+    if ((t = closestOf(el, '[data-split]'))) { toggleSplit(+t.getAttribute('data-split'), t.getAttribute('data-grp')); return; }
+    if ((t = closestOf(el, '[data-addset]'))) { addSet(+t.getAttribute('data-addset')); return; }
+    if ((t = closestOf(el, '[data-delset]'))) { delSet(+t.getAttribute('data-delset')); return; }
+    if ((t = closestOf(el, '[data-cup]'))) { var i = +t.getAttribute('data-cup') + 1; setWater(waterToday() === i ? i - 1 : i); return; }
+    if ((t = closestOf(el, '[data-every]'))) { S.water.every = +t.getAttribute('data-every'); save(); renderWater(); return; }
+    if ((t = closestOf(el, '[data-extra]'))) {
+      var gid = t.getAttribute('data-extra');
+      t.classList.toggle('on');
+      extraGroups = $$('[data-extra].on').map(function (x) { return x.getAttribute('data-extra'); });
+      var sb = $('#startBtn');
+      if (sb) sb.disabled = extraGroups.length === 0;
+      return;
+    }
+    var hit = closestOf(el, '#exAdd,#recBtn,#pickAudioBtn,#mPrev,#mNext,#daysMinus,#daysPlus,#startBtn,#finishBtn,#discardBtn,#addExBtn,#cupAdd,#cupUndo,#goalPlus,#goalMinus,#remTgl,#notifBtn,#expBtn,#impBtn');
+    if (!hit) return;
+    switch (hit.id) {
+      case 'exAdd': addExpense(); return;
+      case 'recBtn': startRec(); return;
+      case 'pickAudioBtn': $('#audioFile').click(); return;
+      case 'mPrev': shiftMonth(-1); return;
+      case 'mNext': shiftMonth(1); return;
+      case 'daysMinus': setDays(S.gym.days - 1); return;
+      case 'daysPlus': setDays(S.gym.days + 1); return;
+      case 'startBtn': startSession(extraGroups.length ? extraGroups : undefined); return;
+      case 'finishBtn': finishSession(); return;
+      case 'discardBtn': discardSession(); return;
+      case 'addExBtn': addExerciseToSession($('#addExSel').value); return;
+      case 'cupAdd': setWater(waterToday() + 1); return;
+      case 'cupUndo': setWater(waterToday() - 1); return;
+      case 'goalPlus': S.water.goal = Math.min(20, (S.water.goal || 8) + 1); save(); renderWater(); return;
+      case 'goalMinus': S.water.goal = Math.max(2, (S.water.goal || 8) - 1); save(); renderWater(); return;
+      case 'remTgl': S.water.on = !S.water.on; S.water.last = Date.now(); save(); renderWater(); return;
+      case 'notifBtn':
+        if (!window.Notification) { toast('الإشعارات مش مدعومة هنا'); return; }
+        Notification.requestPermission().then(function (p) {
+          toast(p === 'granted' ? 'الإشعارات اتشغلت' : 'الإشعارات مرفوضة من المتصفح');
+        }).catch(function () { toast('مش قادر أشغّل الإشعارات'); });
+        return;
+      case 'expBtn': exportData(); return;
+      case 'impBtn': $('#impFile').click(); return;
+    }
+  });
+
+  document.addEventListener('change', function (ev) {
+    var el = ev.target;
+    if (el.hasAttribute && el.hasAttribute('data-ex')) {
+      toggleExercise(el.getAttribute('data-ex'), el.value);
+      return;
+    }
+    if (el.id === 'audioFile') {
+      var f = el.files && el.files[0];
+      if (f) setPendingClip(f, 0);
+      el.value = '';
+      return;
+    }
+    if (el.id === 'impFile') {
+      var g = el.files && el.files[0];
+      if (g) importData(g);
+      el.value = '';
+      return;
+    }
+    if (el.id === 'remFrom') { S.water.from = Math.max(0, Math.min(23, +el.value || 0)); save(); renderWater(); return; }
+    if (el.id === 'remTo') { S.water.to = Math.max(1, Math.min(24, +el.value || 1)); save(); renderWater(); return; }
+  });
+
+  var saveT = null;
+  document.addEventListener('input', function (ev) {
+    var el = ev.target;
+    if (!el.hasAttribute || !el.hasAttribute('data-f')) return;
+    if (!S.active) return;
+    var i = +el.getAttribute('data-i'), j = +el.getAttribute('data-s'), f = el.getAttribute('data-f');
+    var e = S.active.entries[i];
+    if (!e || !e.sets[j]) return;
+    e.sets[j][f] = el.value;
+    clearTimeout(saveT);
+    saveT = setTimeout(save, 350);
+  });
+
+  /* ---------------- boot ---------------- */
+  var lastDay = todayStr();
+  function boot() {
+    var n = new Date();
+    $('#todayLine').textContent = DAYS[n.getDay()] + ' ' + n.getDate() + ' ' + MONTHS[n.getMonth()] + ' ' + n.getFullYear();
+    $('#exDate').value = todayStr();
+    renderExpenses();
+    renderGym();
+    renderWorkout();
+    renderHistory();
+    renderWater();
+    renderFood();
+    renderMore();
+    renderProgress();
+    setInterval(function () {
+      waterTick();
+      if (todayStr() !== lastDay) {
+        lastDay = todayStr();
+        $('#todayLine').textContent = DAYS[new Date().getDay()] + ' ' + new Date().getDate() + ' ' + MONTHS[new Date().getMonth()] + ' ' + new Date().getFullYear();
+        renderExpenses();
+        renderWater();
+        renderWorkout();
+      }
+    }, 30000);
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden) { waterTick(); renderWater(); }
+    });
+    window.addEventListener('beforeunload', function () { if (Rec.mr && Rec.mr.state === 'recording') stopRec(); });
+  }
+  /* التشغيل في آخر الملف بعد ما كل الدوال تتعرف */
+
+  /* ================= الأكل ================= */
+  if (!S.food || typeof S.food !== 'object') S.food = { meals: [], goal: { cal: 2200, p: 150, c: 220, f: 70 } };
+  if (!Array.isArray(S.food.meals)) S.food.meals = [];
+  if (!S.food.goal || typeof S.food.goal !== 'object') S.food.goal = { cal: 2200, p: 150, c: 220, f: 70 };
+  if (!S.sleep || typeof S.sleep !== 'object') S.sleep = {};
+  if (!S.steps || typeof S.steps !== 'object') S.steps = {};
+  if (!S.weight || typeof S.weight !== 'object') S.weight = {};
+
+  var foodDay = todayStr();
+  function foodTotals(date) {
+    var t = { cal: 0, p: 0, c: 0, f: 0 };
+    S.food.meals.forEach(function (m) {
+      if (m.date !== date) return;
+      t.cal += m.cal || 0; t.p += m.p || 0; t.c += m.c || 0; t.f += m.f || 0;
+    });
+    return t;
+  }
+  function renderFood() {
+    var g = S.food.goal, t = foodTotals(foodDay);
+    $('#foodDayLbl').textContent = foodDay === todayStr() ? 'النهارده' : dateLabel(foodDay);
+    $('#foodDayTitle').textContent = dateLabel(foodDay);
+    $('#foodKcal').textContent = money(Math.round(t.cal));
+    $('#foodLeft').textContent = money(Math.round(g.cal - t.cal));
+    var bars = [['بروتين', t.p, g.p], ['كارب', t.c, g.c], ['دهون', t.f, g.f]];
+    $('#foodMacros').innerHTML = bars.map(function (b) {
+      var pct = b[2] ? Math.min(100, Math.round((b[1] / b[2]) * 100)) : 0;
+      return '<div class="macro"><div class="mt"><span>' + b[0] + '</span><span>' + money(Math.round(b[1])) + ' / ' + money(b[2]) + ' جم</span></div>' +
+        '<div class="mb"><i style="width:' + pct + '%"></i></div></div>';
+    }).join('');
+    $('#goalCal').value = g.cal; $('#goalP').value = g.p; $('#goalC').value = g.c; $('#goalF').value = g.f;
+
+    var rows = S.food.meals.filter(function (m) { return m.date === foodDay; })
+      .sort(function (a, b) { return (a.ts || 0) - (b.ts || 0); });
+    if (!rows.length) {
+      $('#foodList').innerHTML = '<div class="empty">مفيش وجبات مسجلة ' + (foodDay === todayStr() ? 'النهارده' : 'في اليوم ده') + '.</div>';
+      return;
+    }
+    $('#foodList').innerHTML = rows.map(function (m) {
+      var sub = [];
+      if (m.p) sub.push('ب ' + money(m.p));
+      if (m.c) sub.push('ك ' + money(m.c));
+      if (m.f) sub.push('د ' + money(m.f));
+      return '<div class="exp"><div class="meta"><div class="t1">' + esc(m.name || 'وجبة') + '</div>' +
+        '<div class="t2">' + timeLabel(m.ts) + (sub.length ? ' · ' + sub.join(' · ') : '') + '</div></div>' +
+        '<div class="amt">' + money(Math.round(m.cal || 0)) + '</div>' +
+        '<button class="icon-btn danger" type="button" data-fdel="' + esc(m.id) + '" aria-label="حذف">' + TRASH_SVG + '</button></div>';
+    }).join('');
+  }
+  function addMeal() {
+    var name = $('#foodName').value.trim();
+    var cal = parseNum($('#foodCal').value), p = parseNum($('#foodP').value),
+      c = parseNum($('#foodC').value), f = parseNum($('#foodF').value);
+    if (!name && !cal && !p && !c && !f) { toast('اكتب اسم الأكل أو السعرات'); return; }
+    S.food.meals.push({
+      id: uid(), date: foodDay, ts: Date.now(), name: name || 'وجبة',
+      cal: Math.round(cal), p: Math.round(p * 10) / 10, c: Math.round(c * 10) / 10, f: Math.round(f * 10) / 10
+    });
+    S.food.meals = S.food.meals.slice(-3000);
+    save();
+    ['#foodName', '#foodCal', '#foodP', '#foodC', '#foodF'].forEach(function (s) { $(s).value = ''; });
+    renderFood();
+    renderProgress();
+    toast('اتضافت الوجبة');
+  }
+  function delMeal(id) {
+    if (!confirm('أحذف الوجبة دي؟')) return;
+    S.food.meals = S.food.meals.filter(function (m) { return m.id !== id; });
+    save(); renderFood(); renderProgress();
+  }
+  function shiftFoodDay(d) {
+    var p = foodDay.split('-'), dt = new Date(+p[0], +p[1] - 1, +p[2] + d);
+    foodDay = todayStr(dt);
+    renderFood();
+  }
+
+  /* ================= متابعة: نوم / خطوات / وزن ================= */
+  function lastDays(n) {
+    var out = [];
+    for (var i = n - 1; i >= 0; i--) { var d = new Date(); d.setDate(d.getDate() - i); out.push(todayStr(d)); }
+    return out;
+  }
+  function average(a) { if (!a.length) return 0; return a.reduce(function (x, y) { return x + y; }, 0) / a.length; }
+  function dayShort(ds) { return ds.slice(8); }
+  function chartHTML(items, labelFn) {
+    var max = 1;
+    items.forEach(function (x) { if (x.v > max) max = x.v; });
+    return items.map(function (x) {
+      var h = Math.round((x.v / max) * 64) + 3;
+      return '<div class="c"><i class="' + (x.v > 0 ? 'on' : '') + '" style="height:' + h + 'px"></i><small>' + labelFn(x) + '</small></div>';
+    }).join('');
+  }
+  function renderMore() {
+    var days = lastDays(7);
+    var t = todayStr();
+
+    var sv = days.map(function (d) { return { ds: d, v: S.sleep[d] || 0 }; });
+    $('#sleepIn').value = S.sleep[t] ? S.sleep[t] : '';
+    $('#sleepChart').innerHTML = chartHTML(sv, function (x) { return dayShort(x.ds); });
+    var sl = sv.map(function (x) { return x.v; }).filter(function (v) { return v > 0; });
+    $('#sleepLine').textContent = sl.length ? 'متوسط آخر 7 أيام: ' + (Math.round(average(sl) * 10) / 10) + ' ساعة' : 'لسه مفيش نوم متسجل';
+
+    var stv = days.map(function (d) { return { ds: d, v: S.steps[d] || 0 }; });
+    $('#stepsIn').value = S.steps[t] ? S.steps[t] : '';
+    $('#stepsChart').innerHTML = chartHTML(stv, function (x) { return dayShort(x.ds); });
+    var st = stv.map(function (x) { return x.v; }).filter(function (v) { return v > 0; });
+    $('#stepsLine').textContent = st.length ? 'متوسط آخر 7 أيام: ' + money(Math.round(average(st))) + ' خطوة' : 'لسه مفيش خطوات متسجلة';
+
+    var wkeys = Object.keys(S.weight).sort().slice(-10);
+    var wv = wkeys.map(function (d) { return { ds: d, v: S.weight[d] }; });
+    $('#weightIn').value = S.weight[t] ? S.weight[t] : '';
+    $('#weightChart').innerHTML = wv.length ? chartHTML(wv, function (x) { return x.ds.slice(8); }) : '<div class="center small muted" style="width:100%">—</div>';
+    if (wv.length) {
+      var first = wv[0].v, last = wv[wv.length - 1].v, diff = Math.round((last - first) * 10) / 10;
+      $('#weightLine').textContent = 'آخر وزن: ' + last + ' كجم' + (wv.length > 1 ? ' · الفرق ' + (diff > 0 ? '+' : '') + diff + ' كجم' : '');
+    } else {
+      $('#weightLine').textContent = 'لسه مفيش وزن متسجل';
+    }
+  }
+  function saveSleep() {
+    var raw = $('#sleepIn').value.trim();
+    if (!raw) { delete S.sleep[todayStr()]; save(); renderMore(); renderProgress(); return; }
+    var v = parseNum(raw);
+    if (!(v > 0) || v > 24) { toast('اكتب ساعات بين 0 و 24'); return; }
+    S.sleep[todayStr()] = Math.round(v * 10) / 10;
+    save(); renderMore(); renderProgress(); toast('اتسجل النوم');
+  }
+  function saveSteps() {
+    var raw = $('#stepsIn').value.trim();
+    if (!raw) { delete S.steps[todayStr()]; save(); renderMore(); renderProgress(); return; }
+    var v = Math.round(parseNum(raw));
+    if (!(v >= 0) || v > 100000) { toast('اكتب عدد خطوات معقول'); return; }
+    S.steps[todayStr()] = v;
+    save(); renderMore(); renderProgress(); toast('اتسجلت الخطوات');
+  }
+  function saveWeight() {
+    var raw = $('#weightIn').value.trim();
+    if (!raw) { delete S.weight[todayStr()]; save(); renderMore(); renderProgress(); return; }
+    var v = parseNum(raw);
+    if (!(v >= 20) || v > 400) { toast('اكتب وزن بالكيلو (20 لـ 400)'); return; }
+    S.weight[todayStr()] = Math.round(v * 10) / 10;
+    save(); renderMore(); renderProgress(); toast('اتسجل الوزن');
+  }
+
+  /* ================= التقدم ================= */
+  function monthsBack(n) {
+    var out = [], now = new Date();
+    for (var i = n - 1; i >= 0; i--) {
+      var m = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      var ym = m.getFullYear() + '-' + pad(m.getMonth() + 1), sum = 0;
+      S.expenses.forEach(function (e) { if (e.date.slice(0, 7) === ym) sum += e.amount; });
+      out.push({ ds: ym, v: Math.round(sum) });
+    }
+    return out;
+  }
+  function metric(label, val) {
+    return '<div class="metric"><span>' + esc(label) + '</span><b>' + esc(val) + '</b></div>';
+  }
+  function renderProgress() {
+    var days = lastDays(7);
+    var calSum = 0, daysWithMeals = 0;
+    days.forEach(function (d) { var t = foodTotals(d); if (t.cal > 0) { daysWithMeals++; calSum += t.cal; } });
+    var sl = days.map(function (d) { return S.sleep[d] || 0; }).filter(function (v) { return v > 0; });
+    var stp = days.map(function (d) { return S.steps[d] || 0; }).filter(function (v) { return v > 0; });
+    var sess = S.sessions.filter(function (s) { return days.indexOf(s.date) >= 0; });
+    var waterSum = days.reduce(function (a, d) { return a + (S.water.log[d] || 0); }, 0);
+
+    var html = '';
+    html += metric('متوسط السعرات (7 أيام)', daysWithMeals ? money(Math.round(calSum / daysWithMeals)) + ' سعرة' : '—');
+    html += metric('متوسط النوم (7 أيام)', sl.length ? (Math.round(average(sl) * 10) / 10) + ' ساعة' : '—');
+    html += metric('متوسط الخطوات (7 أيام)', stp.length ? money(Math.round(average(stp))) : '—');
+    html += metric('تمارين آخر 7 أيام', sess.length + ' تمرين');
+    html += metric('مياه آخر 7 أيام', money(waterSum) + ' كوب');
+    html += metric('مصاريف ' + monthLabel(S.month), money(monthSum()) + ' ج.م');
+
+    html += '<div class="card-title" style="margin:16px 0 0">مصاريف آخر 6 شهور</div>';
+    html += '<div class="chart">' + chartHTML(monthsBack(6), function (x) { return MONTHS[+x.ds.split('-')[1] - 1].slice(0, 4); }) + '</div>';
+
+    $('#progBox').innerHTML = html;
+  }
+  function monthSum() {
+    var s = 0;
+    S.expenses.forEach(function (e) { if (e.date.slice(0, 7) === S.month) s += e.amount; });
+    return s;
+  }
+
+  /* ================= أحداث الشاشات الجديدة ================= */
+  document.addEventListener('click', function (ev) {
+    var el = ev.target, t;
+    if ((t = closestOf(el, '[data-fdel]'))) { delMeal(t.getAttribute('data-fdel')); return; }
+    var hit = closestOf(el, '#foodAdd,#fdPrev,#fdNext,#sleepSave,#stepsSave,#weightSave');
+    if (!hit) return;
+    switch (hit.id) {
+      case 'foodAdd': addMeal(); return;
+      case 'fdPrev': shiftFoodDay(-1); return;
+      case 'fdNext': shiftFoodDay(1); return;
+      case 'sleepSave': saveSleep(); return;
+      case 'stepsSave': saveSteps(); return;
+      case 'weightSave': saveWeight(); return;
+    }
+  });
+
+  document.addEventListener('change', function (ev) {
+    var el = ev.target;
+    var map = { goalCal: 'cal', goalP: 'p', goalC: 'c', goalF: 'f' };
+    if (!map[el.id]) return;
+    S.food.goal[map[el.id]] = Math.max(0, Math.round(parseNum(el.value)));
+    save();
+    renderFood();
+    renderProgress();
+  });
+
+  /* ================= تشغيل ================= */
+
+  /* ================================================================
+     مصاريف بالصوت: تفريغ الكلام على الجهاز ثم تحليل المبالغ والتصنيفات
+     ================================================================ */
+  var SR = { seq: 0, pending: {} };
+  window.onSpeech = function (id, text, err) {
+    var p = SR.pending[id];
+    if (!p) return;
+    delete SR.pending[id];
+    p({ text: text || '', err: err || '' });
+  };
+  function sttAvailable() {
+    return !!(window.AndroidBridge && typeof window.AndroidBridge.listen === 'function');
+  }
+  function listenOnce(ms) {
+    if (!sttAvailable()) return Promise.resolve({ text: '', err: 'unavailable' });
+    return new Promise(function (res) {
+      var id = 's' + (++SR.seq);
+      SR.pending[id] = res;
+      try { window.AndroidBridge.listen(id); }
+      catch (e) { delete SR.pending[id]; res({ text: '', err: 'error' }); return; }
+      setTimeout(function () {
+        if (SR.pending[id]) { delete SR.pending[id]; res({ text: '', err: 'timeout' }); }
+      }, ms || 30000);
+    });
+  }
+
+  var V = { on: false, text: null, err: null };
+  var VItems = [];
+  var VClip = null;
+
+  function voiceBtnIdle() {
+    $('#voiceExpBtn').classList.remove('rec');
+    $('#voiceExpBtnLabel').textContent = 'احكي مصاريفك بالميك';
+  }
+  function startVoiceExpense() {
+    if (V.on) { stopVoiceExpense(); return; }
+    V = { on: true, text: null, err: null };
+    $('#voiceExpBtn').classList.add('rec');
+    $('#voiceExpBtnLabel').textContent = 'وقف وحلّل';
+    $('#voiceHint').textContent = 'بسمعك… قول المبالغ والتصنيفات، وبعدها دوس «وقف وحلّل».';
+    listenOnce(30000).then(function (r) {
+      if (V.text === null) { V.text = r.text || ''; V.err = r.err || ''; }
+      if (V.on && r.text) $('#voiceHint').textContent = 'سمعت: ' + r.text;
+      maybeAnalyze();
+    });
+  }
+  function stopVoiceExpense() {
+    if (!V.on) return;
+    try { if (sttAvailable() && window.AndroidBridge.stopListening) window.AndroidBridge.stopListening(); } catch (e) { }
+    $('#voiceHint').textContent = 'بستخرج الكلام…';
+  }
+  function maybeAnalyze() {
+    if (!V.on || V.text === null) return;
+    V.on = false;
+    voiceBtnIdle();
+    var text = V.text || '', err = V.err || '';
+    if (!text.trim()) { showVoiceFallback(err, text); return; }
+    var items = parseSpeech(text);
+    if (!items.length) { showVoiceFallback('no_amounts', text); return; }
+    showVoiceReview(items, text);
+  }
+
+  var ERR_MSG = {
+    unavailable: 'التفريغ الصوتي مش متاح في النسخة دي من التطبيق.',
+    no_offline: 'مش لاقي خدمة تفريغ عربي على الموبايل.',
+    no_net: 'مفيش إنترنت دلوقتي، والتفريغ محتاج نت.',
+    no_lang: 'الموبايل مش لاقي لغة عربي للتفريغ الصوتي.',
+    no_speech: 'مسمعتش كلام واضح في التسجيل.',
+    no_perm: 'محتاج إذن المايك عشان أسمعك.',
+    no_rec: 'مش قادر أسجل الصوت، ممكن يكون المايك مشغول.',
+    no_amounts: 'سمعت الكلام بس ملقيتش فيه مبالغ.',
+    timeout: 'التفريغ الصوتي خد وقت طويل.',
+    error: 'حصلت مشكلة في التفريغ الصوتي.'
+  };
+  function showVoiceFallback(err, text) {
+    var msg = ERR_MSG[err] || ERR_MSG.error;
+    var html = '<div class="card"><div class="card-title">مقدرتش أفهم الكلام</div>' +
+      '<p class="small" style="color:var(--danger);font-weight:600;line-height:1.6">' + esc(msg) + '</p>' +
+      (text ? '<p class="small muted">اللي سمعته: «' + esc(text) + '»</p>' : '') +
+      '<p class="small muted" style="margin-top:8px">اكتب المبلغ والتصنيف فوق واضغط «أضف المصروف». ولو عايز تحتفظ بتسجيل صوتي، استخدم زرار «تسجيل صوتي» جوه الكارت.</p>' +
+      '<button class="btn ghost block" id="vrDismiss" type="button">تمام</button></div>';
+    $('#voiceReview').innerHTML = html;
+    if (!Rec.pending) clearPending();
+  }
+
+  function showVoiceReview(items, text) {
+    VItems = items;
+    var opts = S.cats.map(function (c) { return '<option value="' + esc(c) + '">' + esc(c) + '</option>'; }).join('');
+    var rows = items.map(function (it, i) {
+      return '<div class="vrow">' +
+        '<input class="inp" inputmode="decimal" data-vi="' + i + '" data-vf="amount" value="' + esc(it.amount) + '" aria-label="المبلغ">' +
+        '<input class="inp" data-vi="' + i + '" data-vf="name" value="' + esc(it.name) + '" aria-label="الوصف">' +
+        '<select class="inp" data-vi="' + i + '" data-vf="cat">' +
+        S.cats.map(function (c) {
+          return '<option value="' + esc(c) + '"' + (c === it.cat ? ' selected' : '') + '>' + esc(c) + '</option>';
+        }).join('') + '</select>' +
+        '<button class="icon-btn danger" type="button" data-vdel="' + i + '" aria-label="حذف">' + TRASH_SVG + '</button>' +
+        '</div>';
+    }).join('');
+    $('#voiceReview').innerHTML =
+      '<div class="card"><div class="card-title">فهمت من كلامك <span class="hint">عدّل لو فيه غلط</span></div>' +
+      '<p class="small muted" style="margin-bottom:10px">«' + esc(text) + '»</p>' +
+      '<div class="vrow" style="margin-bottom:5px"><span class="small muted">المبلغ</span><span class="small muted">الوصف</span><span class="small muted">التصنيف</span><span></span></div>' +
+      rows +
+      '<div style="display:flex;gap:8px;margin-top:12px">' +
+      '<button class="btn" id="vrAdd" type="button" style="flex:1">أضف ' + items.length + (items.length === 1 ? ' مصروف' : ' مصاريف') + '</button>' +
+      '<button class="btn ghost" id="vrCancel" type="button">إلغاء</button></div>' +
+      '<p class="small muted" style="margin-top:8px">التقسيم ده من كلامك، راجعه قبل الحفظ.</p></div>';
+  }
+  function addVoiceExpenses() {
+    var rows = VItems.filter(function (it) { return it.amount > 0; });
+    if (!rows.length) { toast('مفيش مبالغ'); return; }
+    var btn = $('#vrAdd'); if (btn) btn.disabled = true;
+    Promise.resolve(null).then(function (audioId) {
+      var t = Date.now();
+      rows.forEach(function (it, k) {
+        S.expenses.push({
+          id: uid(), amount: Math.round(it.amount * 100) / 100, cat: it.cat,
+          note: it.name || '', date: todayStr(), ts: t + k,
+          audio: null, adur: 0
+        });
+      });
+      S.month = todayStr().slice(0, 7);
+      save();
+      VItems = [];
+      $('#voiceReview').innerHTML = '';
+      $('#voiceHint').textContent = 'قول: «اكلت بخمسين والمواصلات عشرين» وأنا أقسمهم لوحدي.';
+      renderExpenses();
+      renderWater();
+      toast('اتضافوا ' + rows.length + (rows.length === 1 ? ' مصروف' : ' مصاريف'));
+    }).catch(function () { toast('حصلت مشكلة في الحفظ'); });
+  }
+  function cancelVoiceReview() {
+    VItems = [];
+    $('#voiceReview').innerHTML = '';
+    $('#voiceHint').textContent = 'قول: «اكلت بخمسين والمواصلات عشرين» وأنا أقسمهم لوحدي.';
+  }
+
+  /* ---------------- تحليل الكلام العربي ---------------- */
+  var NUMW = {
+    'صفر': 0, 'واحد': 1, 'واحده': 1, 'اتنين': 2, 'اثنين': 2, 'تون': 2,
+    'تلاته': 3, 'ثلاثه': 3, 'تلات': 3, 'ثلاث': 3, 'اربع': 4, 'اربعه': 4, 'اربعة': 4,
+    'خمسه': 5, 'خمس': 5, 'سته': 6, 'ست': 6, 'سبعه': 7, 'سبع': 7,
+    'تمانيه': 8, 'ثمانيه': 8, 'تمنيه': 8, 'تسعه': 9, 'تسع': 9,
+    'عشره': 10, 'عشر': 10, 'عشرين': 20, 'تلاتين': 30, 'ثلاثين': 30,
+    'اربعين': 40, 'خمسين': 50, 'ستين': 60, 'سبعين': 70,
+    'تمانين': 80, 'ثمانين': 80, 'تسعين': 90,
+    'ميه': 100, 'ميهه': 100, 'ميتين': 200, 'الف': 1000, 'الاف': 1000
+  };
+  var CATS = [
+    ['أكل', ['اكل', 'فطار', 'فطور', 'غدا', 'غداء', 'عشا', 'عشاء', 'مطعم', 'كافيه', 'قهوه', 'شاي',
+      'شاورما', 'كشري', 'فطير', 'ساندوتش', 'سندوتش', 'بقاله', 'سوبر ماركت', 'حلويات', 'عصير',
+      'فراخ', 'لحمه', 'رز', 'بيتزا', 'برجر', 'وجبه', 'اكلت', 'شربت', 'فاكهه', 'خضار']],
+    ['مواصلات', ['مواصلات', 'تاكسي', 'اوبر', 'مترو', 'اتوبيس', 'بنزين', 'مشوار', 'مشاوير',
+      'توك توك', 'قطر', 'سرفيس', 'باص', 'وقود', 'تذكره', 'كريم']],
+    ['مشتريات', ['مشتريات', 'اشتريت', 'شريت', 'هدوم', 'لبس', 'جزمه', 'حاجه', 'حاجات',
+      'موبايل', 'اكسسوار', 'ادوات', 'شنطه', 'جهاز']],
+    ['فواتير', ['فاتوره', 'فواتير', 'كهربا', 'كهرباء', 'غاز', 'نت', 'انترنت', 'شحن', 'ايجار',
+      'مياه', 'تليفون', 'رصيد', 'اشتراك']],
+    ['ترفيه', ['ترفيه', 'سينما', 'خروجه', 'خرجت', 'لعبه', 'بلايستيشن', 'فسحه', 'نزهه', 'قعده']],
+    ['صحة', ['صحه', 'دوا', 'دواء', 'صيدليه', 'دكتور', 'عياده', 'تحاليل', 'مستشفي', 'علاج', 'ادويه']]
+  ];
+  function normAr(s) {
+    return String(s || '')
+      .replace(/[\u064B-\u0652\u0670\u0640]/g, '')
+      .replace(/[أإآٱ]/g, 'ا')
+      .replace(/ى/g, 'ي')
+      .replace(/ة/g, 'ه')
+      .replace(/[٠-٩]/g, function (d) { return String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)); })
+      .replace(/[۰-۹]/g, function (d) { return String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)); });
+  }
+  var CATS_N = CATS.map(function (c) {
+    return { cat: c[0], words: c[1].map(normAr) };
+  });
+  function wordNumber(tokens) {
+    var acc = 0, any = false;
+    for (var i = 0; i < tokens.length; i++) {
+      var t = tokens[i];
+      var v = NUMW[t];
+      if (v === undefined) {
+        var s1 = t.replace(/^و/, '');
+        var s2 = s1.replace(/^ب/, '');
+        var s3 = s2.replace(/^ال/, '');
+        if (NUMW[s1] !== undefined) v = NUMW[s1];
+        else if (NUMW[s2] !== undefined) v = NUMW[s2];
+        else if (NUMW[s3] !== undefined) v = NUMW[s3];
+      }
+      if (v === undefined) continue;
+      any = true;
+      if (v === 100 && acc > 0) acc = acc * 100;
+      else acc += v;
+    }
+    return any ? acc : 0;
+  }
+  function catOf(txt) {
+    for (var i = 0; i < CATS_N.length; i++) {
+      for (var j = 0; j < CATS_N[i].words.length; j++) {
+        if (txt.indexOf(CATS_N[i].words[j]) >= 0) return CATS_N[i].cat;
+      }
+    }
+    return 'أخرى';
+  }
+  function cleanName(txt) {
+    var n = txt.replace(/\d+(?:[.,]\d+)?/g, ' ')
+      .replace(/\b(جنيه|جنية|قرش|ريال|دولار)\b/g, ' ')
+      .replace(/\s+/g, ' ').trim();
+    if (n.length > 42) n = n.slice(0, 42);
+    return n;
+  }
+  function parseSpeech(text) {
+    var t = normAr(text);
+    var segs = t.split(/[\n,،؛.؟!]+|\s+و\s+|\s+و(?=ال)|وكمان|وبعدين|وبرضه/g)
+      .map(function (x) { return x.trim(); })
+      .filter(function (x) { return x.length > 2; });
+    var items = [];
+    segs.forEach(function (seg) {
+      var re = /\d+(?:[.,]\d+)?/g, ms = [], m;
+      while ((m = re.exec(seg))) ms.push({ v: parseFloat(m[0].replace(',', '.')), i: m.index, len: m[0].length });
+      if (ms.length) {
+        // ممكن يكون في الجملة الواحدة أكتر من مبلغ: بنقسمها حوالين الأرقام
+        ms.forEach(function (x, k) {
+          var from = k === 0 ? 0 : ms[k - 1].i + ms[k - 1].len;
+          var to = (k + 1 < ms.length) ? ms[k + 1].i : seg.length;
+          var pre = seg.slice(from, x.i);
+          var post = seg.slice(x.i + x.len, to);
+          if (!(x.v > 0) || x.v > 100000) return;
+          var c = catOf(pre), nm = pre;
+          if (c === 'أخرى') {
+            var c2 = catOf(post);
+            if (c2 !== 'أخرى') { c = c2; nm = post; }
+          }
+          items.push({ amount: Math.round(x.v * 100) / 100, cat: c, name: cleanName(nm) || c });
+        });
+      } else {
+        var amount = wordNumber(seg.split(/\s+/));
+        if (!(amount > 0) || amount > 100000) return;
+        var c = catOf(seg);
+        items.push({ amount: Math.round(amount * 100) / 100, cat: c, name: cleanName(seg) || c });
+      }
+    });
+    return items.slice(0, 12);
+  }
+
+  /* ---------------- أحداث الصوت ---------------- */
+  document.addEventListener('click', function (ev) {
+    var el = ev.target, t;
+    if ((t = closestOf(el, '[data-demo]'))) {
+      var parts = t.getAttribute('data-demo').split('|');
+      openDemo(parts[0], parts.slice(1).join('|'));
+      return;
+    }
+    if ((t = closestOf(el, '[data-vdel]'))) {
+      VItems.splice(+t.getAttribute('data-vdel'), 1);
+      if (VItems.length) showVoiceReview(VItems, $('#voiceReview .small.muted') ? '' : '');
+      else cancelVoiceReview();
+      return;
+    }
+    var hit = closestOf(el, '#voiceExpBtn,#vrAdd,#vrCancel,#vrDismiss,#demoClose');
+    if (!hit) return;
+    switch (hit.id) {
+      case 'voiceExpBtn': startVoiceExpense(); return;
+      case 'vrAdd': addVoiceExpenses(); return;
+      case 'vrCancel': cancelVoiceReview(); return;
+      case 'vrDismiss': $('#voiceReview').innerHTML = ''; return;
+      case 'demoClose': closeDemo(); return;
+    }
+  });
+
+  document.addEventListener('input', function (ev) {
+    var el = ev.target;
+    if (!el.hasAttribute || !el.hasAttribute('data-vi')) return;
+    var i = +el.getAttribute('data-vi'), f = el.getAttribute('data-vf');
+    if (!VItems[i]) return;
+    VItems[i][f] = f === 'amount' ? parseNum(el.value) : el.value;
+  });
+
+  document.addEventListener('change', function (ev) {
+    var el = ev.target;
+    if (!el.hasAttribute || !el.hasAttribute('data-vi')) return;
+    var i = +el.getAttribute('data-vi'), f = el.getAttribute('data-vf');
+    if (VItems[i] && f === 'cat') VItems[i].cat = el.value;
+  });
+
+  /* ================= تشغيل التطبيق ================= */
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+})();
+</script>
+</body>
+</html>

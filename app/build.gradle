@@ -1,0 +1,29 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'com.ahmedx.masareef'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.ahmedx.masareef"
+        minSdk 23
+        targetSdk 34
+        versionCode 3
+        versionName "1.2"
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            // موقّع بمفتاح الديباج، كفاية للتثبيت المباشر (sideload)
+            signingConfig signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint { abortOnError false }
+}
